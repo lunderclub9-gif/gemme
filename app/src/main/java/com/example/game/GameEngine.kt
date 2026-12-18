@@ -22,6 +22,11 @@ class GameEngine(
 
     var player: PlayerState = PlayerState()
         private set
+    private var soldierProgress: SoldierProgress = SoldierProgress()
+
+    fun setSoldierProgress(progress: SoldierProgress) {
+        soldierProgress = progress
+    }
     var cameraX: Float = 0f
         private set
     var score: Int = 0
@@ -66,13 +71,14 @@ class GameEngine(
     fun startNewGame() {
         scene = GameScene.DESERT_LEVEL
         paused = false
-        player = PlayerState()
+        val upgradedMaxHp = GameConstants.PLAYER_MAX_HP + soldierProgress.vitality * 15
+        player = PlayerState(hp = upgradedMaxHp, maxHp = upgradedMaxHp)
         cameraX = 0f
         score = 0
         isNewRecord = false
         kills = 0
         hpBonus = 0
-        displayedHp = GameConstants.PLAYER_MAX_HP.toFloat()
+        displayedHp = player.maxHp.toFloat()
         shakeTimer = 0f
         shakeIntensity = 0f
         screenFlashTimer = 0f
@@ -393,6 +399,7 @@ class GameEngine(
                 y = bulletY,
                 vx = dir * GameConstants.BULLET_SPEED,
                 originX = bulletX,
+                damage = GameConstants.BULLET_DAMAGE + soldierProgress.weapon,
             )
         )
 
@@ -426,7 +433,7 @@ class GameEngine(
         )
 
         player = player.copy(
-            shootCooldown = GameConstants.SHOOT_COOLDOWN,
+            shootCooldown = (GameConstants.SHOOT_COOLDOWN * (1f - soldierProgress.tactics * 0.08f)).coerceAtLeast(0.09f),
             muzzleFlashTimer = 0.08f,
             recoilTimer = 0.07f,
         )
