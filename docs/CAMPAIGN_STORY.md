@@ -31,3 +31,11 @@ In 2049, a dimensional breach devastates Kestrel City. Former special-operations
 
 ## Scope and honesty
 This commit establishes narrative data only. It does not yet implement cutscene playback, voice acting, mission progression UI, new levels, boss AI or branching endings. Those must be implemented and tested in later changes. All story data is local; no server or paid service is required.
+
+
+## Opening sequence and progression implementation
+- The PLAY action now opens the opening mission briefing before gameplay.
+- The briefing presents the 2049 incident, mission objective and five radio transmissions; the player advances each transmission and then deploys.
+- Mission completion awards local XP and an upgrade point. Elias can improve Vitality, Weapon and Tactics, each capped at three ranks.
+- Soldier XP and upgrades persist locally using app preferences.
+- The briefing is a lightweight text-led cinematic presentation with radio-style dialogue. It is not yet a rendered movie, animated cutscene or recorded voice performance; those require original visual/audio assets and are planned for a later cinematic pass.
