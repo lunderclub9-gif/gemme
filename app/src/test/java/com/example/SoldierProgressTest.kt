@@ -9,7 +9,7 @@ class SoldierProgressTest {
     @Test fun missionRewardGrantsXpAndUpgradePoint() {
         val result = SoldierProgress().addMissionReward()
         assertEquals(100, result.xp)
-        assertEquals(2, result.points)
+        assertEquals(1, result.points)
     }
 
     @Test fun upgradeConsumesOnePointAndRaisesOnlySelectedStat() {
