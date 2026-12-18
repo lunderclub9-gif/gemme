@@ -529,6 +529,7 @@ fun VictoryScreen(
     hud: GameHudSnapshot,
     onPlayAgain: () -> Unit,
     onMenu: () -> Unit,
+    onProfile: () -> Unit,
 ) {
     OverlayModalCard(title = stringResource(R.string.label_victory), accent = RiftCyan) {
         Row(
@@ -563,6 +564,13 @@ fun VictoryScreen(
             }
         }
         Spacer(modifier = Modifier.height(14.dp))
+        OutlinedButton(
+            onClick = onProfile,
+            modifier = Modifier.fillMaxWidth().testTag("soldier_profile_button"),
+            shape = RoundedCornerShape(10.dp),
+        ) {
+            Text("SOLDIER DEVELOPMENT", color = RiftAmberBright, style = MaterialTheme.typography.titleMedium)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = onPlayAgain,
