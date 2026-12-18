@@ -60,6 +60,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val startMuted = prefs.getBoolean(KEY_MUTED, false)
         audio.setMuted(startMuted)
+        engine.setSoldierProgress(_soldierProgress.value)
     }
 
     private fun handleSoundEvent(event: SoundEvent) {
@@ -102,6 +103,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val updated = _soldierProgress.value.upgrade(stat)
         if (updated != _soldierProgress.value) {
             _soldierProgress.value = updated
+            engine.setSoldierProgress(updated)
             saveSoldierProgress(updated)
         }
     }
