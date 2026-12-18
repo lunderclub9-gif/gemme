@@ -36,7 +36,13 @@ class RiftRunnerRobolectricTest {
         composeRule.onNodeWithTag("play_button").assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(120L)
 
-        // HUD + touch controls are mounted in DESERT_LEVEL
+        // The campaign now opens with five radio transmissions and a final deploy action.
+        repeat(6) {
+            composeRule.onNodeWithTag("campaign_continue_button").assertIsDisplayed().performClick()
+            composeRule.mainClock.advanceTimeBy(60L)
+        }
+
+        // HUD + touch controls are mounted only after the briefing is completed.
         composeRule.onNodeWithTag("score_display").assertIsDisplayed()
         composeRule.onNodeWithTag("joystick_control").assertIsDisplayed()
         composeRule.onNodeWithTag("jump_button").assertIsDisplayed()
