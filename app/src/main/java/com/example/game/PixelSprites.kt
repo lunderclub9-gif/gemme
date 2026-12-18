@@ -21,12 +21,31 @@ class PixelSprites {
     val batFrames: List<ImageBitmap>
     val batFlash: ImageBitmap
 
+    val stalkerFrames: List<ImageBitmap>
+    val stalkerFlash: ImageBitmap
+    val bruteFrames: List<ImageBitmap>
+    val bruteFlash: ImageBitmap
+    val spitterFrames: List<ImageBitmap>
+    val spitterFlash: ImageBitmap
+    val eliteFrames: List<ImageBitmap>
+    val eliteFlash: ImageBitmap
+    val bossFrames: List<ImageBitmap>
+    val bossFlash: ImageBitmap
+
     val cactus: ImageBitmap
     val ruinPillar: ImageBitmap
     val warnSign: ImageBitmap
     val scrapCrate: ImageBitmap
+    val lampPost: ImageBitmap
+    val barricade: ImageBitmap
+    val consoleProp: ImageBitmap
+    val iceSpire: ImageBitmap
+    val riftCrystal: ImageBitmap
+    val wreck: ImageBitmap
     val medkit: ImageBitmap
     val riftShard: ImageBitmap
+    val evidenceChip: ImageBitmap
+    val escortVehicle: ImageBitmap
     val groundTile: ImageBitmap
 
     init {
@@ -460,6 +479,361 @@ class PixelSprites {
                 "..KWCCWK..",
                 "...KCCK...",
                 "....KK....",
+            ),
+            propPalette,
+        )
+
+        // ---- Extended enemy roster ----
+        val beastPalette = mapOf(
+            '.' to 0x00000000,
+            'K' to 0xFF140D1B.toInt(),
+            'D' to 0xFF3A2A3A.toInt(),
+            'R' to 0xFFD94C4C.toInt(),
+            'r' to 0xFF8C2430.toInt(),
+            'E' to 0xFFFFE066.toInt(),
+            'W' to 0xFFFFF8EE.toInt(),
+            'M' to 0xFF6A7486.toInt(),
+            'm' to 0xFF3A4250.toInt(),
+            'S' to 0xFFB89A84.toInt(),
+            's' to 0xFF6E5646.toInt(),
+            'G' to 0xFF5CFF5C.toInt(),
+            'g' to 0xFF1EA834.toInt(),
+            'A' to 0xFFA82F40.toInt(),
+            'a' to 0xFF6E1E2C.toInt(),
+            'C' to 0xFF24F0FF.toInt(),
+        )
+
+        val stalker0 = listOf(
+            "..KK......KK....",
+            ".KRRK....KRRK...",
+            ".KRDKK..KKDRK...",
+            "..KDRK..KRKDK...",
+            "..KDRRKKRRDK....",
+            ".KKDDDDDDDDKK...",
+            "KDRKDDRRDDRKDK..",
+            "KDKK.KRRK.KDKK..",
+            "KK...KDDK...KK..",
+            "......KK........",
+        )
+        val stalker1 = listOf(
+            "..KK........KK..",
+            ".KRRK......KRRK.",
+            ".KRDK......KDRK.",
+            "..KDKK....KKDK..",
+            "..KDRRKKKKRRDK..",
+            ".KKDDDDDDDDDDKK.",
+            "KDRKDDRRDDRKDK..",
+            "KDK.KRRRRK.KDK..",
+            "KK..KDDDDK..KK..",
+            ".....KKKK.......",
+        )
+        stalkerFrames = listOf(bakeSprite(stalker0, beastPalette), bakeSprite(stalker1, beastPalette))
+        stalkerFlash = bakeFlashSprite(stalker0)
+
+        val brute0 = listOf(
+            "......KKKKKK......",
+            ".....KMMMMMMK.....",
+            "....KMMmmmmMMK....",
+            "....KMKEEEEKMK....",
+            "....KMMKKKKMMK....",
+            ".KKKMMSSSSSSMMKKK.",
+            "KMMKMMRRRRRRMMKMMK",
+            "KMmKMSSSSSSSSKMmK.",
+            "KmmKMMRRRRRRMMKmmK",
+            ".KK.KMMmmmMMK.KK..",
+            "....KMMMKMMMK.....",
+            "....KMMK.KMMK.....",
+            "...KMMMK.KMMMK....",
+            "..KMMMMK.KMMMMK...",
+            "..KSSSK...KSSSK...",
+            "..KKKK.....KKKK...",
+        )
+        val brute1 = listOf(
+            "......KKKKKK......",
+            ".....KMMMMMMK.....",
+            "....KMMmmmmMMK....",
+            "....KMKEEEEKMK....",
+            "....KMMKKKKMMK....",
+            ".KKKMMSSSSSSMMKKK.",
+            "KMMKMMRRRRRRMMKMMK",
+            "KMmKMSSSSSSSSKMmK.",
+            "KmmKMMRRRRRRMMKmmK",
+            ".KK.KMMmmmMMK.KK..",
+            "....KMMMKMMMK.....",
+            "...KMMMK.KMMMK....",
+            "...KMMK...KMMK....",
+            "..KMMMK...KMMMK...",
+            "..KSSSK....KSSK...",
+            "..KKKK.....KKKK...",
+        )
+        bruteFrames = listOf(bakeSprite(brute0, beastPalette), bakeSprite(brute1, beastPalette))
+        bruteFlash = bakeFlashSprite(brute0)
+
+        val spitter0 = listOf(
+            "....KKKKK.....",
+            "...KSSSSSK....",
+            "..KSKWKKSSK...",
+            "..KSKEEEKSK...",
+            "..KSSSSSSSK...",
+            ".KKSSGGGSSKK..",
+            "KSSKSGGGKSKSSK",
+            "KSsKGGGGGKssSK",
+            "KssKSGGGSKsssK",
+            ".KK.KGGGK.KK..",
+            "....KSGKSK....",
+            "....KSSSSK....",
+            "....KSK.KSK...",
+            "...KSSK.KSSK..",
+            "...KKK...KKK..",
+        )
+        val spitter1 = listOf(
+            "....KKKKK.....",
+            "...KSSSSSK....",
+            "..KSKWKKSSK...",
+            "..KSKEEEKSK...",
+            "..KSSSSSSSK...",
+            ".KKSSGGGSSKK..",
+            "KSSKSGGGKSKSSK",
+            "KSsKGGGGGKssSK",
+            "KssKSGGGSKsssK",
+            ".KK.KGGGK.KK..",
+            "....KSGKSK....",
+            "....KSSSSK....",
+            "...KSSK.KSK...",
+            "..KSSK...KSSK.",
+            "..KKK.....KKK.",
+        )
+        spitterFrames = listOf(bakeSprite(spitter0, beastPalette), bakeSprite(spitter1, beastPalette))
+        spitterFlash = bakeFlashSprite(spitter0)
+
+        val elite0 = listOf(
+            "......KKKK......",
+            ".....KAAAaK.....",
+            "....KAAEEAAK....",
+            "....KAAKKAAK....",
+            "..KKKAAAAAAKKK..",
+            ".KAAKARRRRAAKAAK",
+            ".KaaKAAAAAAaKaaK",
+            "..KK.KGGGGK.KK..",
+            ".....KGWWGK.....",
+            "....KGGWWGGK....",
+            "....KGGWWGK.....",
+            "....KKGWWGK.....",
+            "....KAAKKAAK....",
+            "....KaaK.KaaK...",
+            "...KAAAK.KAAAK..",
+            "...KaaK...KaaK..",
+            "...KKK.....KKK..",
+        )
+        val elite1 = listOf(
+            "......KKKK......",
+            ".....KAAAaK.....",
+            "....KAAEEAAK....",
+            "....KAAKKAAK....",
+            "..KKKAAAAAAKKK..",
+            ".KAAKARRRRAAKAAK",
+            ".KaaKAAAAAAaKaaK",
+            "..KK.KGGGGK.KK..",
+            ".....KGWWGK.....",
+            "....KGGWWGGK....",
+            "....KGGWWGK.....",
+            "....KKGWWGK.....",
+            "....KAAKKAAK....",
+            "...KaaK.KaaK....",
+            "...KAAAK.KAAAK..",
+            "..KaaK.....KaaK.",
+            "..KKK.......KKK.",
+        )
+        eliteFrames = listOf(bakeSprite(elite0, beastPalette), bakeSprite(elite1, beastPalette))
+        eliteFlash = bakeFlashSprite(elite0)
+
+        val boss0 = listOf(
+            "......KKK......KKK......",
+            ".....KSSSK....KSSSK.....",
+            "....KSSSSSK..KSSSSSK....",
+            ".....KSSSSKKKKSSSSK.....",
+            ".....KMMMMMMMMMMMMK.....",
+            "....KMMmmmmmmmmmmMMK....",
+            "....KMMKEEEEEEEEKMMK....",
+            "....KMMmKKKKKKKKmMMK....",
+            "....KMMMMRRRRRRMMMMK....",
+            "..KKKKMMmMMMMMMmMMMKKKK.",
+            ".KMMMMMMmMCCCCCCMmMMMMMK",
+            "KMMMMMMmMMCRRRRRCMMmMMMM",
+            "KMMMMMMmMCCCCCCCCMmMMMMK",
+            ".KMMMMMMmMCCCCCCMmMMMMK.",
+            "..KKKKMMmMMMMMMmMMMKKK..",
+            ".....KMMMKMMMMKMMMK.....",
+            ".....KMMK.KMMK.KMMK.....",
+            "....KMMMK.KMMK.KMMMK....",
+            "...KMMMMK.KMMK.KMMMMK...",
+            "...KMMMK..KMMK..KMMMK...",
+            "..KMMMMK..KMMK..KMMMMK..",
+            "..KSSSK...KSSK...KSSSK..",
+            "..KKKK....KKKK....KKKK..",
+        )
+        val boss1 = listOf(
+            "......KKK......KKK......",
+            ".....KSSSK....KSSSK.....",
+            "....KSSSSSK..KSSSSSK....",
+            ".....KSSSSKKKKSSSSK.....",
+            ".....KMMMMMMMMMMMMK.....",
+            "....KMMmmmmmmmmmmMMK....",
+            "....KMMKEEEEEEEEKMMK....",
+            "....KMMmKKKKKKKKmMMK....",
+            "....KMMMMRRRRRRMMMMK....",
+            "..KKKKMMmMMMMMMmMMMKKKK.",
+            ".KMMMMMMmMCCCCCCMmMMMMMK",
+            "KMMMMMMmMMCRRRRRCMMmMMMM",
+            "KMMMMMMmMCCCCCCCCMmMMMMK",
+            ".KMMMMMMmMCCCCCCMmMMMMK.",
+            "..KKKKMMmMMMMMMmMMMKKK..",
+            ".....KMMMKMMMMKMMMK.....",
+            ".....KMMK.KMMK.KMMK.....",
+            "....KMMMK.KMMK.KMMMK....",
+            "....KMMMK.KMMK.KMMMK....",
+            "...KMMMMK.KMMK.KMMMMK...",
+            "..KMMMMK..KMMK..KMMMMK..",
+            "..KSSSK...KSSK...KSSSK..",
+            "..KKKK....KKKK....KKKK..",
+        )
+        bossFrames = listOf(bakeSprite(boss0, beastPalette), bakeSprite(boss1, beastPalette))
+        bossFlash = bakeFlashSprite(boss0)
+
+        // ---- Extended environment props ----
+        lampPost = bakeSprite(
+            listOf(
+                "..KCK..",
+                ".KCCCK.",
+                "..KMK..",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "...KMK.",
+                "..KMMMK",
+                "..KKKKK",
+            ),
+            propPalette,
+        )
+        barricade = bakeSprite(
+            listOf(
+                "KKKKKKKKKKKKKK",
+                "KAAAAAAAAAAAAK",
+                "KAAKAAKAAKAAAK",
+                "KAAKAAKAAKAAAK",
+                "KAAAAAAAAAAAAK",
+                "KMMKKKKKKKKMMK",
+                "KMMMMMMMMMMMMK",
+                "KKKKKKKKKKKKKK",
+            ),
+            propPalette,
+        )
+        consoleProp = bakeSprite(
+            listOf(
+                ".KKKKKKKK.",
+                "KMMMMMMMMK",
+                "KCCCCCCCCK",
+                "KCGGCCGGCK",
+                "KCCCCCCCCK",
+                "KMMMMMMMMK",
+                "KmKmmmmKmK",
+                "KmKmmmmKmK",
+                "KmKmmmmKmK",
+                "KKKKKKKKKK",
+            ),
+            propPalette,
+        )
+        iceSpire = bakeSprite(
+            listOf(
+                ".....KK.....",
+                "....KWWK....",
+                "....KWCK....",
+                "...KWCCWK...",
+                "...KCCCCK...",
+                "..KWCCCCWK..",
+                "..KWCCCCWK..",
+                "..KCCCCCCK..",
+                "..KCCCCCCK..",
+                ".KWCCCCCCWK.",
+                ".KWCCCCCCWK.",
+                ".KCCCCCCCCK.",
+                "KWCCCCCCCCWK",
+                "KCCCCCCCCCCK",
+                "KKKKKKKKKKKK",
+            ),
+            propPalette,
+        )
+        riftCrystal = bakeSprite(
+            listOf(
+                ".....KK.....",
+                "....KPPK....",
+                "...KPCCPK...",
+                "...KPCCPK...",
+                "..KPPCCPPK..",
+                "..KPCCCCPK..",
+                "..KPCCCCPK..",
+                ".KPPCCCCPPK.",
+                ".KPCCCCCCPK.",
+                ".KPPCCCCPPK.",
+                "KPPCCCCCCPPK",
+                "KPCCCCCCCCPK",
+                "KPPCCCCCCPPK",
+                ".KKKKKKKKKK.",
+            ),
+            propPalette + mapOf('P' to 0xFFB35CFF.toInt()),
+        )
+        wreck = bakeSprite(
+            listOf(
+                ".....KKKKKKK......",
+                "....KMMTTTTmK.....",
+                "...KMTKTTKTmMK....",
+                "..KMTtKTTKtTmMK...",
+                ".KMMTTTTTTTTTTMK..",
+                ".KmTTTTTTTTTTTmK..",
+                "KmmTKKTTTTKKTTmmK.",
+                "KmKK.KKTTKK.KKmmK.",
+                "KK....KKKK....KKK.",
+                ".....KMMMMK.......",
+                ".....KKKKKK.......",
+            ),
+            propPalette,
+        )
+        evidenceChip = bakeSprite(
+            listOf(
+                "..KKKKKKKK..",
+                ".KMMMMMMMMK.",
+                "KMAACCCCAAmK",
+                "KMAACCCCAAmK",
+                "KMKKCCCCKKmK",
+                "KMKKCCAACKmK",
+                "KMAACCCCAAmK",
+                "KMAACCCCAAmK",
+                ".KMMMMMMMMK.",
+                "..KKKKKKKK..",
+            ),
+            propPalette,
+        )
+        escortVehicle = bakeSprite(
+            listOf(
+                "..KKKKKKKKKKKKKKKK..",
+                ".KMMMMMMMMMMMMMMmK.",
+                "KMMCCCCMMCCCCMMMMmK",
+                "KMMCCCCMMCCCCMAAMmK",
+                "KMMCCCCMMCCCCMAAMmK",
+                "KMMMMMMMMMMMMMMMMmK",
+                "KMDDDDDDDDDDDDDDDmK",
+                "KMMMMMMMMMMMMMMMMmK",
+                ".KmmKKKKKKKKKKKKmmK.",
+                "..KKKMMK....KMMKKK..",
+                ".....KK......KK.....",
             ),
             propPalette,
         )

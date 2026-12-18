@@ -73,6 +73,16 @@ Preferred provider: Google AdMob, subject to account approval, applicable law an
 ## Monetization implementation dependencies
 Actual live ads cannot be activated until the owner creates/approves an AdMob account, registers the Android app and supplies the AdMob App ID plus the relevant ad unit IDs. The SDK integration must include consent handling and use test IDs during development. Ads are not guaranteed to fill or generate a particular income.
 
+## Implementation status (current build)
+- **Mode menu**: Continue Campaign, New Campaign (with reset confirmation), Endless Survival, Soldier Profile, Settings. Every button performs its action.
+- **Campaign**: 12 chapters with five objective types (reach, eliminate, survive, boss, escort), 7 story decisions, optional evidence, field radio dialogue, aftermath reports and 4 endings.
+- **Endless**: separate arena mode with waves, intermissions, escalating enemy pools, boss every 5 waves, timer/kill/wave counters, local best records and a run-result overlay. It never writes campaign data and never grants campaign XP.
+- **Save system**: local files `campaign.sav`, `endless.sav`, `settings.sav` written atomically with a `.bak` backup and a checksum. Corrupt main files recover from backup or fall back to defaults. Checkpoints are saved while advancing, on pause, on app background and on mission completion. Continue Campaign resumes from the last safe checkpoint (not an exact frame snapshot).
+- **Progression**: XP, levels, upgrade points, Vitality (+15 HP/rank), Weapon (+1 damage/rank) and Tactics (-8% cooldown/rank), max rank 3, persisted locally. Endless gives no campaign rewards.
+- **Ads**: **not enabled**. No AdMob SDK, App ID or ad unit IDs are configured or fabricated. `AdGate`/`AdPolicy` define the integration point and the frequency cap (1 per 3 completed chapters, 10 minute gap); `DisabledAdGate` is always used, so no ad is ever requested or shown. Retry from checkpoint is free and does not depend on ads.
+- **Audio**: procedural AudioTrack synthesizer with 4 music themes, separate music/SFX volume, mute, and separate SFX for the new enemies, boss, evidence, checkpoints, waves and UI.
+- **No online services, no network calls, no background services.**
+
 ## Release gates
 - Mode-selection UI has separate Campaign and Endless entries.
 - Campaign save survives force-stop/relaunch and resumes at the last safe checkpoint.
