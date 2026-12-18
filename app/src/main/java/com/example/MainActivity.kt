@@ -22,6 +22,8 @@ import com.example.game.GameScene
 import com.example.game.GameViewModel
 import com.example.game.GameViewModel.KeyControl
 import com.example.game.ui.DesertGameCanvas
+import com.example.game.ui.CampaignIntroScreen
+import com.example.game.ui.SoldierGrowthScreen
 import com.example.game.ui.DesertHudOverlay
 import com.example.game.ui.GameOverScreen
 import com.example.game.ui.MainMenuScreen
@@ -104,6 +106,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun RiftRunnerApp(viewModel: GameViewModel) {
     val hud by viewModel.hudState.collectAsStateWithLifecycle()
+    val introVisible by viewModel.campaignIntroVisible.collectAsStateWithLifecycle()
+    val profileVisible by viewModel.soldierProfileVisible.collectAsStateWithLifecycle()
+    val soldierProgress by viewModel.soldierProgress.collectAsStateWithLifecycle()
 
     // Dedicated 60 FPS frame ticker synced to display vsync
     LaunchedEffect(Unit) {
@@ -126,7 +131,11 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        when (hud.scene) {
+        if (introVisible) {
+            CampaignIntroScreen(onDeploy = viewModel::onBeginMission, onBack = viewModel::onReturnToMenu)
+        } else if (profileVisible) {
+            SoldierGrowthScreen(progress = soldierProgress, onUpgrade = viewModel::onUpgradeSoldier, onContinue = viewModel::onCloseSoldierProfile)
+        } else when (hud.scene) {
             GameScene.MAIN_MENU -> {
                 MainMenuScreen(
                     highScore = hud.highScore,
