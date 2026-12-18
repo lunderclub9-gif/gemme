@@ -14,10 +14,6 @@ jobs:
     name: Build and publish APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -28,23 +24,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Locate Android SDK manager
-        id: sdk
-        shell: bash
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager -perm -u+x 2>/dev/null | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager was not found under $ANDROID_HOME"
-            find "$ANDROID_HOME" -maxdepth 4 -type d -print || true
-            exit 1
-          fi
-          echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
-
-      - name: Accept Android SDK licenses
-        run: yes | "${{ steps.sdk.outputs.sdkmanager }}" --licenses || true
-
-      - name: Install Android SDK packages
-        run: "${{ steps.sdk.outputs.sdkmanager }}" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 13114758
+          packages: |
+            platform-tools
+            platforms;android-37
+            build-tools;37.0.0
+          accept-android-sdk-licenses: true
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
