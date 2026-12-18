@@ -122,8 +122,10 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
         }
     }
 
-    BackHandler(enabled = hud.scene != GameScene.MAIN_MENU) {
-        when (hud.scene) {
+    BackHandler(enabled = introVisible || profileVisible || hud.scene != GameScene.MAIN_MENU) {
+        if (introVisible || profileVisible) {
+            viewModel.onReturnToMenu()
+        } else when (hud.scene) {
             GameScene.DESERT_LEVEL -> viewModel.onTogglePause()
             GameScene.GAME_OVER, GameScene.VICTORY -> viewModel.onReturnToMenu()
             GameScene.MAIN_MENU -> {}
@@ -185,6 +187,7 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                         hud = hud,
                         onPlayAgain = viewModel::onStartGame,
                         onMenu = viewModel::onReturnToMenu,
+                        onProfile = viewModel::onOpenSoldierProfile,
                     )
                 }
             }
