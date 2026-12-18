@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">RIFT RUNNER</string>
+    <string name="game_subtitle">DESERT SECTOR 01</string>
+    <string name="action_play">PLAY</string>
+    <string name="action_resume">RESUME</string>
+    <string name="action_restart">RESTART</string>
+    <string name="action_retry">RETRY</string>
+    <string name="action_play_again">PLAY AGAIN</string>
+    <string name="action_menu">MAIN MENU</string>
+    <string name="label_score">SCORE</string>
+    <string name="label_best">BEST</string>
+    <string name="label_hp">HP</string>
+    <string name="label_kills">KILLS</string>
+    <string name="label_paused">PAUSED</string>
+    <string name="label_game_over">MISSION FAILED</string>
+    <string name="label_victory">SECTOR CLEARED</string>
+    <string name="label_distance">RIFT</string>
+    <string name="label_hp_bonus">HP BONUS</string>
+    <string name="label_rank">RANK</string>
+    <string name="label_new_record">NEW RECORD!</string>
+    <string name="label_offline_badge">OFFLINE MODE</string>
+    <string name="controls_hint">MOVE  •  JUMP  •  CROUCH  •  SHOOT</string>
+    <string name="btn_jump">JUMP</string>
+    <string name="btn_shoot">FIRE</string>
+    <string name="btn_crouch">DUCK</string>
+    <string name="cd_pause">Pause game</string>
+    <string name="cd_mute">Toggle sound</string>
+    <string name="cd_menu_bg">Desert canyon rift sunset background</string>
+    <string name="cd_joystick">Movement joystick</string>
+    <string name="cd_jump">Jump button</string>
+    <string name="cd_shoot">Shoot pistol button</string>
+    <string name="cd_crouch">Crouch button</string>
+    <string name="cd_rift_game">Rift Runner active game canvas</string>
+</resources>

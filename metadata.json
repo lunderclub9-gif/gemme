@@ -1,0 +1,6 @@
+{
+  "name": "RIFT RUNNER",
+  "description": "Offline 2D pixel-art side-scrolling action shooter set across a sun-scorched desert canyon.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
