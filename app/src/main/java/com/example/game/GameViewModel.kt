@@ -36,6 +36,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _hudState = MutableStateFlow(engine.getHudSnapshot(muted = prefs.getBoolean(KEY_MUTED, false)))
     val hudState: StateFlow<GameHudSnapshot> = _hudState.asStateFlow()
 
+    private val _campaignIntroVisible = MutableStateFlow(false)
+    val campaignIntroVisible: StateFlow<Boolean> = _campaignIntroVisible.asStateFlow()
+    private val _soldierProfileVisible = MutableStateFlow(false)
+    val soldierProfileVisible: StateFlow<Boolean> = _soldierProfileVisible.asStateFlow()
+    private val _soldierProgress = MutableStateFlow(
+        SoldierProgress(
+            xp = prefs.getInt(KEY_XP, 0),
+            level = prefs.getInt(KEY_LEVEL, 1),
+            points = prefs.getInt(KEY_POINTS, 0),
+            vitality = prefs.getInt(KEY_VITALITY, 0),
+            weapon = prefs.getInt(KEY_WEAPON, 0),
+            tactics = prefs.getInt(KEY_TACTICS, 0),
+        )
+    )
+    val soldierProgress: StateFlow<SoldierProgress> = _soldierProgress.asStateFlow()
+    private var rewardedCurrentRun = false
+
     // Incremented every simulation tick so Compose Canvas redraws crisply at 60 FPS
     var frameVersion by mutableLongStateOf(0L)
         private set
@@ -53,11 +70,59 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // A new campaign run begins with a cinematic-style briefing, not gameplay immediately.
     fun onStartGame() {
+        _campaignIntroVisible.value = true
+        _soldierProfileVisible.value = false
+        audio.setMusicEnabled(false)
+    }
+
+    fun onBeginMission() {
+        _campaignIntroVisible.value = false
+        _soldierProfileVisible.value = false
+        rewardedCurrentRun = false
         engine.startNewGame()
         resetTransientInputs()
         audio.setMusicEnabled(true)
         syncSnapshot()
+    }
+
+    fun onOpenSoldierProfile() {
+        _campaignIntroVisible.value = false
+        _soldierProfileVisible.value = true
+        audio.setMusicEnabled(false)
+    }
+
+    fun onCloseSoldierProfile() {
+        _soldierProfileVisible.value = false
+        if (engine.scene == GameScene.DESERT_LEVEL && !engine.paused) audio.setMusicEnabled(true)
+    }
+
+    fun onUpgradeSoldier(stat: String) {
+        val updated = _soldierProgress.value.upgrade(stat)
+        if (updated != _soldierProgress.value) {
+            _soldierProgress.value = updated
+            saveSoldierProgress(updated)
+        }
+    }
+
+    private fun awardMissionProgress() {
+        if (rewardedCurrentRun) return
+        rewardedCurrentRun = true
+        val updated = _soldierProgress.value.addMissionReward()
+        _soldierProgress.value = updated
+        saveSoldierProgress(updated)
+    }
+
+    private fun saveSoldierProgress(progress: SoldierProgress) {
+        prefs.edit()
+            .putInt(KEY_XP, progress.xp)
+            .putInt(KEY_LEVEL, progress.level)
+            .putInt(KEY_POINTS, progress.points)
+            .putInt(KEY_VITALITY, progress.vitality)
+            .putInt(KEY_WEAPON, progress.weapon)
+            .putInt(KEY_TACTICS, progress.tactics)
+            .apply()
     }
 
     fun onTogglePause() {
@@ -81,6 +146,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onReturnToMenu() {
+        _campaignIntroVisible.value = false
+        _soldierProfileVisible.value = false
         saveHighScore()
         engine.returnToMainMenu()
         resetTransientInputs()
@@ -145,6 +212,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val prevKills = engine.kills
 
         engine.update(dtSeconds, input)
+        if (prevScene != GameScene.VICTORY && engine.scene == GameScene.VICTORY) {
+            awardMissionProgress()
+        }
         frameVersion += 1L
 
         // Avoid redundant StateFlow emissions if nothing relevant to HUD changed
@@ -204,5 +274,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private const val PREFS_NAME = "rift_runner_prefs"
         private const val KEY_HIGH_SCORE = "high_score"
         private const val KEY_MUTED = "muted"
+        private const val KEY_XP = "soldier_xp"
+        private const val KEY_LEVEL = "soldier_level"
+        private const val KEY_POINTS = "soldier_points"
+        private const val KEY_VITALITY = "soldier_vitality"
+        private const val KEY_WEAPON = "soldier_weapon"
+        private const val KEY_TACTICS = "soldier_tactics"
     }
 }
