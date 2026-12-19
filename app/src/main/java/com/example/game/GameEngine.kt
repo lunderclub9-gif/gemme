@@ -170,7 +170,7 @@ class GameEngine(
     val cosmetics = mutableListOf<CosmeticItem>()
 
     // Phase 8 cinematic / dialogue state.
-    var activeCinematic: CinematicScene? = null
+    var activeCinematic: CinematicSequence? = null
         private set
     var cinematicShotIndex: Int = 0
         private set
@@ -1418,7 +1418,7 @@ class GameEngine(
         playTimeSeconds = worldTime,
     )
 
-    fun startCinematic(scene: CinematicScene) {
+    fun startCinematic(scene: CinematicSequence) {
         activeCinematic = scene
         cinematicShotIndex = 0
         cinematicTime = 0f
@@ -1459,11 +1459,11 @@ class GameEngine(
 
     fun currentCinematicShot(): CinematicShot? = activeCinematic?.shots?.getOrNull(cinematicShotIndex)
 
-    fun reconstructMemoryCinematic(location: String = ""): CinematicScene {
+    fun reconstructMemoryCinematic(location: String = ""): CinematicSequence {
         val shots = reconstructMemory(location).mapIndexed { i, e ->
             CinematicShot(id = e.id, duration = 2f, dialogue = DialogueLine(speaker = "MEMORY", text = e.outcome))
         }
-        return CinematicScene(id = "memory_$location", title = "Aftertrace", shots = shots, memoryBased = true)
+        return CinematicSequence(id = "memory_$location", title = "Aftertrace", shots = shots, memoryBased = true)
     }
 
     fun recordAftertraceEvent(event: AftertraceEvent): Boolean {
@@ -1473,7 +1473,7 @@ class GameEngine(
         return true
     }
 
-    fun recordAftertrace(id: String, type: String, chapter: Int = chapter, location: String = "", outcome: String = ""): Boolean =
+    fun recordAftertrace(id: String, type: String, chapter: Int = this.chapter, location: String = "", outcome: String = ""): Boolean =
         recordAftertraceEvent(AftertraceEvent(id = id, type = type, chapter = chapter, location = location, outcome = outcome, sequence = aftertraceEvents.size))
 
     fun addRealityScar(scar: RealityScar): Boolean {
@@ -1493,7 +1493,7 @@ class GameEngine(
         return true
     }
 
-    fun recordConsequenceEvent(id: String, type: String, chapter: Int = chapter, condition: String = "", outcome: String = "", location: String = ""): Boolean =
+    fun recordConsequenceEvent(id: String, type: String, chapter: Int = this.chapter, condition: String = "", outcome: String = "", location: String = ""): Boolean =
         recordConsequence(ConsequenceEvent(id = id, type = type, chapter = chapter, condition = condition, outcome = outcome, location = location, sequence = consequenceEvents.size))
 
     fun hasConsequence(id: String): Boolean = consequenceEvents.any { it.id == id }
@@ -2848,6 +2848,11 @@ class GameEngine(
                 progress = if (e != null) ((e.x - escortStartX) / span).coerceIn(0f, 1f) else 0f
                 objectiveDetail = if (e != null) "CONVOY HP ${e.hp}/${e.maxHp}" else "CONVOY LOST"
                 objectiveComplete = e != null && e.active && e.x + e.width >= e.goalX - 16f
+            }
+            else -> {
+                progress = (player.x / max(1f, extractionX)).coerceIn(0f, 1f)
+                objectiveDetail = "OBJECTIVE"
+                objectiveComplete = player.x + player.width >= extractionX - 24f
             }
         }
         val boss = enemies.firstOrNull { it.isBoss && it.active }

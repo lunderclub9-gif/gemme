@@ -438,7 +438,7 @@ data class CinematicShot(
     val choices: List<DialogueChoice> = emptyList(),
 )
 
-data class CinematicScene(
+data class CinematicSequence(
     val id: String,
     val title: String = "",
     val shots: List<CinematicShot> = emptyList(),
