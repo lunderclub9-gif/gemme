@@ -62,7 +62,11 @@ fun TouchControlsOverlay(
     onCrouchChanged: (Boolean) -> Unit,
     onShootChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    controlScale: Float = 1f,
+    controlAlpha: Float = 0.75f,
 ) {
+    val scale = controlScale.coerceIn(0.75f, 1.3f)
+    val alpha = controlAlpha.coerceIn(0.3f, 1f)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -72,6 +76,8 @@ fun TouchControlsOverlay(
         // Left-side Virtual Joystick
         VirtualJoystick(
             onMoveX = onMoveX,
+            scale = scale,
+            alpha = alpha,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .testTag("joystick_control"),
@@ -92,6 +98,8 @@ fun TouchControlsOverlay(
                     icon = Icons.Filled.ArrowUpward,
                     accent = RiftCyan,
                     sizeDp = 64.dp,
+                    scale = scale,
+                    alpha = alpha,
                     contentDesc = stringResource(R.string.cd_jump),
                     testTag = "jump_button",
                     onPressedChange = onJumpChanged,
@@ -101,6 +109,8 @@ fun TouchControlsOverlay(
                     icon = Icons.Filled.ArrowDownward,
                     accent = RiftAmber,
                     sizeDp = 58.dp,
+                    scale = scale,
+                    alpha = alpha,
                     contentDesc = stringResource(R.string.cd_crouch),
                     testTag = "crouch_button",
                     onPressedChange = onCrouchChanged,
@@ -111,6 +121,8 @@ fun TouchControlsOverlay(
                 icon = Icons.Filled.GpsFixed,
                 accent = RiftEmber,
                 sizeDp = 82.dp,
+                scale = scale,
+                alpha = alpha,
                 contentDesc = stringResource(R.string.cd_shoot),
                 testTag = "shoot_button",
                 onPressedChange = onShootChanged,
@@ -123,9 +135,11 @@ fun TouchControlsOverlay(
 private fun VirtualJoystick(
     onMoveX: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    scale: Float = 1f,
+    alpha: Float = 0.75f,
 ) {
-    val outerSize = 128.dp
-    val maxRadiusPx = with(LocalDensity.current) { 42.dp.toPx() }
+    val outerSize = 128.dp * scale
+    val maxRadiusPx = with(LocalDensity.current) { 42.dp.toPx() * scale }
     var knobX by remember { mutableFloatStateOf(0f) }
     var knobY by remember { mutableFloatStateOf(0f) }
     var active by remember { mutableStateOf(false) }
@@ -173,7 +187,7 @@ private fun VirtualJoystick(
             val radius = size.minDimension / 2f
             // Base plate
             drawCircle(
-                color = RiftDeepPlum.copy(alpha = if (active) 0.72f else 0.50f),
+                color = RiftDeepPlum.copy(alpha = (if (active) 0.72f else 0.50f) * alpha.coerceAtLeast(0.35f)),
                 radius = radius,
                 center = center,
             )
@@ -189,8 +203,8 @@ private fun VirtualJoystick(
             // Thumb knob
             val knobCenter = Offset(center.x + knobX, center.y + knobY)
             drawCircle(
-                color = if (active) RiftCyan.copy(alpha = 0.9f) else RiftAmber.copy(alpha = 0.78f),
-                radius = 25.dp.toPx(),
+                color = if (active) RiftCyan.copy(alpha = 0.9f * alpha) else RiftAmber.copy(alpha = 0.78f * alpha),
+                radius = 25.dp.toPx() * scale,
                 center = knobCenter,
             )
             drawCircle(
@@ -211,15 +225,17 @@ private fun ActionTouchButton(
     contentDesc: String,
     testTag: String,
     onPressedChange: (Boolean) -> Unit,
+    scale: Float = 1f,
+    alpha: Float = 0.75f,
 ) {
     var pressed by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
-            .size(sizeDp)
+            .size(sizeDp * scale)
             .clip(CircleShape)
             .background(
-                color = if (pressed) accent.copy(alpha = 0.88f) else RiftDeepPlum.copy(alpha = 0.62f),
+                color = if (pressed) accent.copy(alpha = 0.88f) else RiftDeepPlum.copy(alpha = 0.62f * alpha.coerceAtLeast(0.4f)),
             )
             .border(
                 width = if (pressed) 3.dp else 2.5.dp,

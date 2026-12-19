@@ -1,6 +1,6 @@
 {
   "name": "RIFT RUNNER",
-  "description": "Offline 2D pixel-art side-scrolling action shooter set across a sun-scorched desert canyon.",
+  "description": "Offline 2D pixel-art side-scrolling military sci-fi action shooter: 12-chapter campaign set in Kestrel City (2049), separate Endless Survival mode, soldier progression, checkpoints and local saves.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
