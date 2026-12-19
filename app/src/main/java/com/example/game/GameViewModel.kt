@@ -21,6 +21,9 @@ enum class AppScreen {
     PROFILE,
     SETTINGS,
     ACHIEVEMENTS,
+    LOADOUT,
+    INVENTORY,
+    ENDING_GALLERY,
 }
 
 data class MissionOutcome(
@@ -90,6 +93,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var keyJumpHeld: Boolean = false
     private var keyCrouchHeld: Boolean = false
     private var keyShootHeld: Boolean = false
+    private var touchEchoHeld: Boolean = false
+    private var keyEchoHeld: Boolean = false
     private var queuedJumpPress: Boolean = false
 
     private var fieldLineTimer: Float = 0f
@@ -681,6 +686,36 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         updateState { it.copy(screen = AppScreen.MAIN_MENU) }
     }
 
+    fun onOpenLoadout() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.LOADOUT) }
+    }
+
+    fun onCloseLoadout() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
+    fun onOpenInventory() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.INVENTORY) }
+    }
+
+    fun onCloseInventory() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
+    fun onOpenEndingGallery() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.ENDING_GALLERY) }
+    }
+
+    fun onCloseEndingGallery() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
     fun onDismissNotice() {
         updateState { it.copy(notice = null) }
     }
@@ -707,6 +742,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 evidenceCount = campaign.evidence.size,
                 rescued = campaign.rescued,
                 allChaptersComplete = campaign.allComplete,
+                aftertraceCount = campaign.aftertraceEvents.size,
+                worldState = campaign.aftertraceEvents,
             )
             ending = resolved
             campaign = campaign.copy(endingId = resolved.id, endingTitle = resolved.title)
@@ -796,7 +833,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         persistCampaign()
         adGate.onChapterCompleted(completed.size, System.currentTimeMillis())
         val ending = if (next == null && m.decision == null) {
-            RiftCampaign.resolveEnding(campaign.decisions, campaign.evidence.size, campaign.rescued, campaign.allComplete)
+            RiftCampaign.resolveEnding(campaign.decisions, campaign.evidence.size, campaign.rescued, campaign.allComplete, aftertraceCount = campaign.aftertraceEvents.size, worldState = campaign.aftertraceEvents)
         } else null
         val outcome = MissionOutcome(
             victory = true,
@@ -888,6 +925,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         touchShootHeld = pressed
     }
 
+    fun onEchoButtonChanged(pressed: Boolean) {
+        touchEchoHeld = pressed
+    }
+
+    fun onWeaponSwitchPressed() {
+        engine.switchWeapon()
+    }
+
+    fun onMedkitPressed() {
+        engine.useMedkit()
+    }
+
+    fun onMinePressed() {
+        engine.plantMine()
+    }
+
+    fun onDronePressed() {
+        engine.deployReconDrone()
+    }
+
+    fun onShieldPressed() {
+        engine.activateShield()
+    }
+
     fun onKeyState(key: KeyControl, pressed: Boolean) {
         when (key) {
             KeyControl.LEFT -> keyLeft = pressed
@@ -898,6 +959,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             KeyControl.CROUCH -> keyCrouchHeld = pressed
             KeyControl.SHOOT -> keyShootHeld = pressed
+            KeyControl.ECHO -> keyEchoHeld = pressed
         }
     }
 
@@ -924,6 +986,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             jumpJustPressed = queuedJumpPress,
             crouchHeld = touchCrouchHeld || keyCrouchHeld,
             shootHeld = touchShootHeld || keyShootHeld,
+            echoHeld = touchEchoHeld || keyEchoHeld,
         )
         queuedJumpPress = false
 
@@ -933,20 +996,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine.update(dtSeconds, input)
         frameVersion += 1L
 
+        if (engine.pendingFieldLines.isNotEmpty()) {
+            if (fieldLineTimer <= 0f) {
+                val line = engine.pendingFieldLines.removeFirst()
+                fieldLineTimer = 4.4f
+                updateState { it.copy(activeFieldLine = line) }
+            }
+        } else if (fieldLineTimer > 0f) {
+            fieldLineTimer -= dtSeconds
+            if (fieldLineTimer <= 0f) {
+                updateState { it.copy(activeFieldLine = null) }
+            }
+        }
         if (engine.mode == GameMode.CAMPAIGN) {
             drainEvidence()
-            if (engine.pendingFieldLines.isNotEmpty()) {
-                if (fieldLineTimer <= 0f) {
-                    val line = engine.pendingFieldLines.removeFirst()
-                    fieldLineTimer = 4.4f
-                    updateState { it.copy(activeFieldLine = line) }
-                }
-            } else if (fieldLineTimer > 0f) {
-                fieldLineTimer -= dtSeconds
-                if (fieldLineTimer <= 0f) {
-                    updateState { it.copy(activeFieldLine = null) }
-                }
-            }
             if (engine.checkpointVersion != lastSeenCheckpointVersion && engine.scene == GameScene.DESERT_LEVEL) {
                 lastSeenCheckpointVersion = engine.checkpointVersion
                 persistCheckpoint()
@@ -984,7 +1047,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             a.distanceMeters != b.distanceMeters || a.muted != b.muted ||
             kotlin.math.abs(a.displayedHp - b.displayedHp) > 0.4f ||
             kotlin.math.abs(a.progress - b.progress) > 0.008f ||
-            kotlin.math.abs(a.objectiveProgress - b.objectiveProgress) > 0.008f
+            kotlin.math.abs(a.objectiveProgress - b.objectiveProgress) > 0.008f ||
+            a.echoActive != b.echoActive || a.echoReady != b.echoReady ||
+            a.echoAdaptStacks != b.echoAdaptStacks ||
+            kotlin.math.abs(a.echoCharge - b.echoCharge) > 0.5f ||
+            kotlin.math.abs(a.echoTimeLeft - b.echoTimeLeft) > 0.05f
 
     // ---------------------------------------------------------------------
     // Back handling and lifecycle
@@ -1022,6 +1089,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             AppScreen.PROFILE -> { onCloseProfile(); true }
             AppScreen.SETTINGS -> { onCloseSettings(); true }
             AppScreen.ACHIEVEMENTS -> { onCloseAchievements(); true }
+            AppScreen.LOADOUT -> { onCloseLoadout(); true }
+            AppScreen.INVENTORY -> { onCloseInventory(); true }
+            AppScreen.ENDING_GALLERY -> { onCloseEndingGallery(); true }
         }
     }
 
@@ -1035,6 +1105,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         keyJumpHeld = false
         keyCrouchHeld = false
         keyShootHeld = false
+        touchEchoHeld = false
+        keyEchoHeld = false
         queuedJumpPress = false
     }
 
@@ -1047,7 +1119,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         cinematicAudio.release()
     }
 
-    enum class KeyControl { LEFT, RIGHT, JUMP, CROUCH, SHOOT }
+    enum class KeyControl { LEFT, RIGHT, JUMP, CROUCH, SHOOT, ECHO }
 
     companion object {
         private const val PREFS_NAME = "rift_runner_prefs"

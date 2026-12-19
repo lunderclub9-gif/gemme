@@ -34,6 +34,9 @@ import com.example.game.ui.CinematicScreen
 import com.example.game.ui.DefeatOverlay
 import com.example.game.ui.DesertGameCanvas
 import com.example.game.ui.EndlessResultOverlay
+import com.example.game.ui.EndingGalleryScreen
+import com.example.game.ui.InventoryScreen
+import com.example.game.ui.LoadoutScreen
 import com.example.game.ui.FieldDialogueOverlay
 import com.example.game.ui.MainMenuScreen
 import com.example.game.ui.MissionHudOverlay
@@ -101,6 +104,9 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_J, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_ENTER -> {
                 gameViewModel.onKeyState(KeyControl.SHOOT, pressed); true
             }
+            KeyEvent.KEYCODE_Q -> {
+                gameViewModel.onKeyState(KeyControl.ECHO, pressed); true
+            }
             KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_ESCAPE -> {
                 if (pressed) gameViewModel.onTogglePause(); true
             }
@@ -165,6 +171,9 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                     onEndless = viewModel::onEndlessStart,
                     onProfile = viewModel::onOpenProfile,
                     onSettings = viewModel::onOpenSettings,
+                    onLoadout = viewModel::onOpenLoadout,
+                    onInventory = viewModel::onOpenInventory,
+                    onEndingGallery = viewModel::onOpenEndingGallery,
                     onOpenCinematic = viewModel::onOpenCinematic,
                     onToggleMute = viewModel::onToggleMute,
                 )
@@ -208,6 +217,12 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                         onJumpChanged = viewModel::onJumpButtonChanged,
                         onCrouchChanged = viewModel::onCrouchButtonChanged,
                         onShootChanged = viewModel::onShootButtonChanged,
+                        onEchoChanged = viewModel::onEchoButtonChanged,
+                        onWeaponSwitch = viewModel::onWeaponSwitchPressed,
+                        onMedkit = viewModel::onMedkitPressed,
+                        onMine = viewModel::onMinePressed,
+                        onDrone = viewModel::onDronePressed,
+                        onShield = viewModel::onShieldPressed,
                         controlScale = state.settings.controlScale,
                         controlAlpha = state.settings.controlAlpha,
                     )
@@ -281,6 +296,15 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
             }
             AppScreen.ACHIEVEMENTS -> {
                 AchievementsScreen(state = state, onBack = viewModel::onCloseAchievements)
+            }
+            AppScreen.LOADOUT -> {
+                LoadoutScreen(state = state, engine = viewModel.engine, onBack = viewModel::onCloseLoadout)
+            }
+            AppScreen.INVENTORY -> {
+                InventoryScreen(state = state, engine = viewModel.engine, onBack = viewModel::onCloseInventory)
+            }
+            AppScreen.ENDING_GALLERY -> {
+                EndingGalleryScreen(state = state, engine = viewModel.engine, onBack = viewModel::onCloseEndingGallery)
             }
         }
     }

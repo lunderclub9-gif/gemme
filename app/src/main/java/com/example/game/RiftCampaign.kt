@@ -60,6 +60,11 @@ data class EnemyMix(
         EnemyType.SPITTER -> spitter
         EnemyType.ELITE -> elite
         EnemyType.BOSS -> 0
+        EnemyType.HUNTER -> 0
+        EnemyType.SHIFTER -> 0
+        EnemyType.MIMIC -> 0
+        EnemyType.GUARDIAN -> 0
+        EnemyType.ECHO_STALKER -> 0
     }
 
     val totalWeight: Int get() = scorpion + bat + stalker + brute + spitter + elite
@@ -822,6 +827,10 @@ object RiftCampaign {
         evidenceCount: Int,
         rescued: Set<String>,
         allChaptersComplete: Boolean,
+        corruption: Float = 0f,
+        aftertraceCount: Int = 0,
+        relationshipTrust: Int = 0,
+        worldState: Set<String> = emptySet(),
     ): CampaignEnding {
         if (!allChaptersComplete) {
             return CampaignEnding(
@@ -840,6 +849,25 @@ object RiftCampaign {
             append("PATCH: ").append(if (patchAlive) "alive" else "missing")
             append("  |  SPECTER: ").append(if (specterAlive) "alive" else "missing")
             append("  |  EVIDENCE: ").append(evidenceCount).append("/").append(totalEvidenceCount())
+        }
+        // Secret ending has highest priority when its conditions are met.
+        val secretUnlocked = allChaptersComplete &&
+            trustedLena &&
+            evidenceCount >= totalEvidenceCount() - 2 &&
+            aftertraceCount >= 5 &&
+            corruption >= 40f &&
+            relationshipTrust >= 5 &&
+            ("patch" in rescued || "specter" in rescued) &&
+            ("first_echo" in worldState || aftertraceCount >= 8)
+        if (secretUnlocked) {
+            return CampaignEnding(
+                id = "first_echo",
+                title = "THE FIRST ECHO",
+                tone = "REVELATION",
+                summary = "The Rift was never an invasion. It was a memory trying to return. " +
+                    "Elias becomes the first stable bridge between the two sides, and the breach becomes a door.",
+                squadFate = squadFate,
+            )
         }
         return when {
             finalChoice == "seal_rift" && trustedLena && evidenceCount >= 14 && patchAlive -> CampaignEnding(

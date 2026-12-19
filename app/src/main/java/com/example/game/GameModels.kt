@@ -79,6 +79,38 @@ object GameConstants {
     const val BOSS_SCORE = 3000
     const val BOSS_BOLT_DAMAGE = 18
 
+    // Rift archetypes
+    const val HUNTER_W = 74f
+    const val HUNTER_H = 64f
+    const val HUNTER_HP = 5
+    const val HUNTER_DAMAGE = 22
+    const val HUNTER_SCORE = 360
+
+    const val SHIFTER_W = 68f
+    const val SHIFTER_H = 60f
+    const val SHIFTER_HP = 4
+    const val SHIFTER_DAMAGE = 18
+    const val SHIFTER_SCORE = 320
+
+    const val MIMIC_W = 52f
+    const val MIMIC_H = 44f
+    const val MIMIC_HP = 3
+    const val MIMIC_DAMAGE = 16
+    const val MIMIC_SCORE = 260
+
+    const val GUARDIAN_W = 118f
+    const val GUARDIAN_H = 110f
+    const val GUARDIAN_HP = 22
+    const val GUARDIAN_DAMAGE = 36
+    const val GUARDIAN_SCORE = 1200
+    const val GUARDIAN_ARMOR = 1
+
+    const val ECHO_STALKER_W = 82f
+    const val ECHO_STALKER_H = 78f
+    const val ECHO_STALKER_HP = 6
+    const val ECHO_STALKER_DAMAGE = 26
+    const val ECHO_STALKER_SCORE = 520
+
     const val PICKUP_MEDKIT_HP = 25
     const val PICKUP_SHARD_SCORE = 100
     const val PICKUP_EVIDENCE_SCORE = 250
@@ -88,9 +120,24 @@ object GameConstants {
     // Endless arena half-width is the full virtual screen.
     const val ENDLESS_ARENA_WIDTH = WORLD_WIDTH
     const val ENDLESS_WAVE_BREAK = 2.4f
+
+    // ECHO SHIFT / THE LIVING RIFT
+    const val ECHO_MAX_CHARGE = 100f
+    const val ECHO_CHARGE_PER_HIT = 6f
+    const val ECHO_CHARGE_PER_KILL = 18f
+    const val ECHO_CHARGE_PER_SHARD = 10f
+    const val ECHO_DURATION = 4.0f
+    const val ECHO_HISTORY_SECONDS = 3.0f
+    const val ECHO_SAMPLE_INTERVAL = 1f / 30f
+    const val ECHO_ENEMY_TIME_SCALE = 0.30f
+    const val ECHO_BOSS_TIME_SCALE = 0.55f
+    const val ECHO_ADAPT_MAX_STACKS = 3
+    const val ECHO_ADAPT_SPEED_PER_STACK = 0.08f
 }
 
-enum class GameMode { CAMPAIGN, ENDLESS }
+enum class GameDimension { REALITY, RIFT }
+
+enum class GameMode { CAMPAIGN, ENDLESS, MISSION_REPLAY, CHALLENGE }
 
 enum class GameScene {
     MAIN_MENU,
@@ -107,6 +154,11 @@ enum class EnemyType {
     SPITTER,
     ELITE,
     BOSS,
+    HUNTER,
+    SHIFTER,
+    MIMIC,
+    GUARDIAN,
+    ECHO_STALKER,
 }
 
 enum class PickupType {
@@ -114,6 +166,86 @@ enum class PickupType {
     RIFT_SHARD,
     EVIDENCE,
 }
+
+enum class WeaponType {
+    PISTOL,
+    ASSAULT_RIFLE,
+    HEAVY_MG,
+    SHOTGUN,
+    SNIPER,
+    ROCKET,
+    ENERGY,
+}
+
+data class WeaponSpec(
+    val type: WeaponType,
+    val displayName: String,
+    val damage: Int,
+    val cooldown: Float,
+    val range: Float,
+    val speed: Float,
+    val magazine: Int,
+    val reserveMax: Int,
+    val reloadTime: Float,
+    val pellets: Int = 1,
+    val spread: Float = 0f,
+    val recoil: Float = 0f,
+    val splashRadius: Float = 0f,
+    val pierce: Boolean = false,
+)
+
+fun WeaponType.spec(): WeaponSpec = when (this) {
+    WeaponType.PISTOL -> WeaponSpec(this, "Pistol", 1, 0.21f, 880f, 980f, 12, 36, 1.0f, 1, 0f, 3.5f, 0f, false)
+    WeaponType.ASSAULT_RIFLE -> WeaponSpec(this, "Assault Rifle", 1, 0.11f, 1000f, 1100f, 30, 90, 1.3f, 1, 0.04f, 2.0f, 0f, false)
+    WeaponType.HEAVY_MG -> WeaponSpec(this, "Heavy MG", 2, 0.08f, 900f, 1000f, 50, 150, 1.6f, 1, 0.06f, 4.5f, 0f, false)
+    WeaponType.SHOTGUN -> WeaponSpec(this, "Shotgun", 1, 0.62f, 420f, 900f, 8, 24, 1.5f, 6, 0.22f, 6.0f, 0f, false)
+    WeaponType.SNIPER -> WeaponSpec(this, "Sniper", 6, 0.9f, 1600f, 1600f, 5, 15, 1.8f, 1, 0f, 8.0f, 0f, true)
+    WeaponType.ROCKET -> WeaponSpec(this, "Rocket Launcher", 8, 1.1f, 1200f, 600f, 3, 9, 2.0f, 1, 0f, 10.0f, 110f, false)
+    WeaponType.ENERGY -> WeaponSpec(this, "Energy Rifle", 2, 0.16f, 1000f, 1200f, 20, 60, 1.2f, 1, 0f, 0.5f, 0f, true)
+}
+
+val WeaponType.displayName: String get() = spec().displayName
+
+data class ExplosiveBarrel(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val width: Float = 40f,
+    val height: Float = 40f,
+    val hp: Int = 1,
+    val active: Boolean = true,
+)
+
+data class BreakableBarrier(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val width: Float = 60f,
+    val height: Float = 80f,
+    val hp: Int = 3,
+    val active: Boolean = true,
+)
+
+data class EnvironmentalTrap(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val width: Float = 48f,
+    val height: Float = 24f,
+    val damage: Int = 10,
+    val active: Boolean = true,
+    val cooldown: Float = 0f,
+)
+
+data class CoverObject(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val width: Float = 70f,
+    val height: Float = 60f,
+    val hp: Int = 5,
+    val active: Boolean = true,
+)
 
 enum class PlayerAnimState {
     IDLE,
@@ -145,6 +277,7 @@ enum class SoundEvent {
     UPGRADE,
     UI_BACK,
     ESCORT_ALERT,
+    ECHO_SHIFT,
 }
 
 enum class PropType {
@@ -166,7 +299,192 @@ enum class ObjectiveType {
     SURVIVE,
     BOSS,
     ESCORT,
+    INVESTIGATE,
+    PROTECT,
+    ESCAPE,
+    RECOVER,
+    ACTIVATE,
+    RECONSTRUCT,
+    TRACK,
+    INFILTRATE,
 }
+
+enum class BattlefieldEventType {
+    REINFORCEMENTS,
+    POWER_FAILURE,
+    RIFT_SURGE,
+    HAZARD,
+    RESCUE,
+    SUPPLY_DROP,
+}
+
+data class BattlefieldEvent(
+    val id: Long,
+    val type: BattlefieldEventType,
+    val timer: Float = 0f,
+    val active: Boolean = true,
+    val label: String = "",
+)
+
+enum class MidCombatUpgradeType {
+    WEAPON_DAMAGE,
+    RELOAD_SPEED,
+    MOVEMENT,
+    SHIELD_STRENGTH,
+    RIFT_RECOVERY,
+    EQUIPMENT_EFFECT,
+}
+
+data class AftertraceEvent(
+    val id: String,
+    val type: String,
+    val chapter: Int = 0,
+    val location: String = "",
+    val sequence: Int = 0,
+    val outcome: String = "",
+    val persistent: Boolean = true,
+)
+
+data class RealityScar(
+    val id: String,
+    val location: String = "",
+    val state: String = "",
+    val persistent: Boolean = true,
+)
+
+data class ConsequenceEvent(
+    val id: String,
+    val type: String,
+    val chapter: Int = 0,
+    val condition: String = "",
+    val outcome: String = "",
+    val location: String = "",
+    val sequence: Int = 0,
+    val persistent: Boolean = true,
+)
+
+data class RelationshipState(
+    val id: String,
+    val trust: Int = 0,
+    val rescued: Boolean = false,
+    val betrayed: Boolean = false,
+    val assisted: Int = 0,
+    val notes: String = "",
+)
+
+data class CompanionState(
+    val id: String,
+    val name: String = "",
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val hp: Int = 100,
+    val maxHp: Int = 100,
+    val following: Boolean = true,
+    val assisting: Boolean = false,
+    val active: Boolean = true,
+)
+
+data class ExplorationDiscovery(
+    val id: String,
+    val type: String = "",
+    val location: String = "",
+    val reward: String = "",
+    val found: Boolean = false,
+)
+
+data class HorrorEvent(
+    val id: String,
+    val type: String = "",
+    val location: String = "",
+    val seen: Boolean = false,
+    val resolved: Boolean = false,
+)
+
+data class LivingWorldChange(
+    val id: String,
+    val location: String = "",
+    val state: String = "",
+    val persistent: Boolean = true,
+)
+
+data class RiftEcosystemNode(
+    val id: String,
+    val territory: String = "",
+    val species: String = "",
+    val count: Int = 0,
+    val active: Boolean = true,
+)
+
+data class DialogueLine(
+    val speaker: String = "",
+    val text: String = "",
+    val duration: Float = 2f,
+    val emotion: String = "neutral",
+)
+
+data class DialogueChoice(
+    val id: String,
+    val text: String = "",
+    val consequence: String = "",
+)
+
+data class CinematicShot(
+    val id: String,
+    val duration: Float = 2f,
+    val cameraX: Float = 0f,
+    val cameraY: Float = 0f,
+    val zoom: Float = 1f,
+    val dialogue: DialogueLine? = null,
+    val choices: List<DialogueChoice> = emptyList(),
+)
+
+data class CinematicSequence(
+    val id: String,
+    val title: String = "",
+    val shots: List<CinematicShot> = emptyList(),
+    val skippable: Boolean = true,
+    val memoryBased: Boolean = false,
+)
+
+data class CinematicTransition(
+    val fromScene: String = "",
+    val toScene: String = "",
+    val duration: Float = 1f,
+)
+
+data class InventoryItem(
+    val id: String,
+    val name: String = "",
+    val count: Int = 0,
+    val max: Int = 99,
+)
+
+data class WeaponAttachment(
+    val id: String,
+    val slot: String = "",
+    val name: String = "",
+    val damageMul: Float = 1f,
+    val cooldownMul: Float = 1f,
+    val rangeMul: Float = 1f,
+    val recoilMul: Float = 1f,
+    val tradeoff: String = "",
+)
+
+data class CosmeticItem(
+    val id: String,
+    val name: String = "",
+    val slot: String = "",
+    val unlocked: Boolean = false,
+)
+
+data class SoldierProfileStats(
+    val missionsCompleted: Int = 0,
+    val kills: Int = 0,
+    val deaths: Int = 0,
+    val perfect: Int = 0,
+    val evidence: Int = 0,
+    val playTimeSeconds: Float = 0f,
+)
 
 enum class StageMotif {
     CITY,
@@ -222,6 +540,26 @@ data class PlayerState(
     val deathTimer: Float = 0f,
     val alive: Boolean = true,
     val animState: PlayerAnimState = PlayerAnimState.IDLE,
+    val weaponType: WeaponType = WeaponType.PISTOL,
+    val weaponAmmo: Int = 12,
+    val weaponReserve: Int = 36,
+    val reloadTimer: Float = 0f,
+    val dashTimer: Float = 0f,
+    val dashCooldown: Float = 0f,
+    val slideTimer: Float = 0f,
+    val grenades: Int = 2,
+    val energyGrenades: Int = 1,
+    val medkits: Int = 1,
+    val mines: Int = 1,
+    val shieldTimer: Float = 0f,
+    val grenadeCooldown: Float = 0f,
+    val medkitCooldown: Float = 0f,
+    val mineCooldown: Float = 0f,
+    val droneTimer: Float = 0f,
+    val droneCooldown: Float = 0f,
+    val shieldCooldown: Float = 0f,
+    val jumpsRemaining: Int = 2,
+    val isSliding: Boolean = false,
 ) {
     val width: Float
         get() = if (crouching) GameConstants.PLAYER_CROUCH_W else GameConstants.PLAYER_STAND_W
@@ -238,11 +576,16 @@ data class Bullet(
     val x: Float,
     val y: Float,
     val vx: Float,
+    val vy: Float = 0f,
     val originX: Float,
     val width: Float = GameConstants.BULLET_W,
     val height: Float = GameConstants.BULLET_H,
     val damage: Int = GameConstants.BULLET_DAMAGE,
     val active: Boolean = true,
+    val isEcho: Boolean = false,
+    val pierce: Boolean = false,
+    val weaponType: WeaponType = WeaponType.PISTOL,
+    val splashRadius: Float = 0f,
 )
 
 data class Enemy(
@@ -271,6 +614,8 @@ data class Enemy(
     val enraged: Boolean = false,
     val elite: Boolean = false,
     val active: Boolean = true,
+    val bossPhase: Int = 1,
+    val memoryTag: String = "",
 ) {
     val centerX: Float get() = x + width / 2f
     val centerY: Float get() = y + height / 2f
@@ -354,6 +699,29 @@ data class PlayerInput(
     val jumpJustPressed: Boolean = false,
     val crouchHeld: Boolean = false,
     val shootHeld: Boolean = false,
+    val echoHeld: Boolean = false,
+    val dashJustPressed: Boolean = false,
+    val slideJustPressed: Boolean = false,
+    val grenadeJustPressed: Boolean = false,
+    val energyGrenadeJustPressed: Boolean = false,
+    val medkitJustPressed: Boolean = false,
+    val mineJustPressed: Boolean = false,
+    val droneJustPressed: Boolean = false,
+    val shieldJustPressed: Boolean = false,
+    val weaponSwitchJustPressed: Boolean = false,
+    val reloadJustPressed: Boolean = false,
+    val specialJustPressed: Boolean = false,
+)
+
+/** Spectral copy of Elias that replays his last recorded movement during ECHO SHIFT. */
+data class EchoGhost(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val facingRight: Boolean,
+    val crouching: Boolean,
+    val moving: Boolean,
 )
 
 data class GameHudSnapshot(
@@ -394,4 +762,32 @@ data class GameHudSnapshot(
     val checkpointX: Float = 0f,
     val checkpointReached: Boolean = false,
     val hapticTick: Int = 0,
+    val echoCharge: Float = 0f,
+    val echoReady: Boolean = false,
+    val echoActive: Boolean = false,
+    val echoTimeLeft: Float = 0f,
+    val echoAdaptStacks: Int = 0,
+    val weaponType: WeaponType = WeaponType.PISTOL,
+    val weaponName: String = "Pistol",
+    val weaponAmmo: Int = 0,
+    val weaponReserve: Int = 0,
+    val reloadTimer: Float = 0f,
+    val isReloading: Boolean = false,
+    val grenades: Int = 0,
+    val energyGrenades: Int = 0,
+    val medkits: Int = 0,
+    val mines: Int = 0,
+    val shieldActive: Boolean = false,
+    val shieldTimeLeft: Float = 0f,
+    val dashReady: Boolean = true,
+    val dashCooldown: Float = 0f,
+    val droneActive: Boolean = false,
+    val droneTimeLeft: Float = 0f,
+    val dimension: GameDimension = GameDimension.REALITY,
+    val corruption: Float = 0f,
+    val timeBreakActive: Boolean = false,
+    val timeBreakTimeLeft: Float = 0f,
+    val echoVisionActive: Boolean = false,
+    val futureShadowActive: Boolean = false,
+    val riftEnergy: Float = 0f,
 )

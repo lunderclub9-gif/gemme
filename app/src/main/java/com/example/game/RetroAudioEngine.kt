@@ -58,6 +58,7 @@ class RetroAudioEngine {
             SoundEvent.UPGRADE to synthSequence(floatArrayOf(440f, 554f, 659f, 880f), 0.06f, 0.28f, Wave.SQUARE),
             SoundEvent.UI_BACK to synthSweep(700f, 420f, 0.06f, 0.2f, Wave.TRI),
             SoundEvent.ESCORT_ALERT to synthSequence(floatArrayOf(880f, 660f, 880f), 0.07f, 0.28f, Wave.SQUARE),
+            SoundEvent.ECHO_SHIFT to synthSequence(floatArrayOf(1046f, 1568f, 523f, 1046f, 440f), 0.075f, 0.32f, Wave.TRI),
         )
     }
 

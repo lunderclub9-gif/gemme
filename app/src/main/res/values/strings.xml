@@ -23,6 +23,7 @@
     <string name="btn_jump">JUMP</string>
     <string name="btn_shoot">FIRE</string>
     <string name="btn_crouch">DUCK</string>
+    <string name="btn_echo">ECHO</string>
     <string name="cd_pause">Pause game</string>
     <string name="cd_mute">Toggle sound</string>
     <string name="cd_menu_bg">Desert canyon rift sunset background</string>
@@ -30,5 +31,6 @@
     <string name="cd_jump">Jump button</string>
     <string name="cd_shoot">Shoot pistol button</string>
     <string name="cd_crouch">Crouch button</string>
+    <string name="cd_echo">Echo shift button</string>
     <string name="cd_rift_game">Rift Runner active game canvas</string>
 </resources>

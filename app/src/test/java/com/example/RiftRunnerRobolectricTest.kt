@@ -97,6 +97,8 @@ class RiftRunnerRobolectricTest {
         composeRule.onNodeWithTag("jump_button").assertIsDisplayed()
         composeRule.onNodeWithTag("crouch_button").assertIsDisplayed()
         composeRule.onNodeWithTag("shoot_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("echo_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("echo_meter").assertIsDisplayed()
 
         composeRule.onNodeWithTag("pause_button").assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(100L)

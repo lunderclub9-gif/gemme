@@ -25,6 +25,17 @@ data class CampaignSave(
     val perfectExtractions: Int = 0,
     val totalScore: Int = 0,
     val achievements: Set<String> = emptySet(),
+    val aftertraceEvents: Set<String> = emptySet(),
+    val realityScars: Set<String> = emptySet(),
+    val consequenceEvents: Set<String> = emptySet(),
+    val relationshipStates: Set<String> = emptySet(),
+    val companionStates: Set<String> = emptySet(),
+    val explorationDiscoveries: Set<String> = emptySet(),
+    val horrorEvents: Set<String> = emptySet(),
+    val livingWorldChanges: Set<String> = emptySet(),
+    val inventoryItems: Set<String> = emptySet(),
+    val weaponAttachments: Set<String> = emptySet(),
+    val cosmetics: Set<String> = emptySet(),
 ) {
     val hasProgress: Boolean get() = started
     val completedCount: Int get() = completedChapters.size
@@ -110,6 +121,9 @@ data class GameSettings(
     val screenShake: Boolean = true,
     val tutorialSeen: Boolean = false,
     val introSeen: Boolean = false,
+    val subtitleSizePercent: Int = 100,
+    val subtitleBackground: Boolean = true,
+    val graphicsQuality: Int = 2,
 ) {
     val sfxGain: Float get() = if (muted) 0f else sfxVolume / 100f
     val musicGain: Float get() = if (muted) 0f else musicVolume / 100f
@@ -121,6 +135,8 @@ data class GameSettings(
         sfxVolume = sfxVolume.coerceIn(0, 100),
         controlScalePercent = controlScalePercent.coerceIn(75, 130),
         controlAlphaPercent = controlAlphaPercent.coerceIn(30, 100),
+        subtitleSizePercent = subtitleSizePercent.coerceIn(80, 140),
+        graphicsQuality = graphicsQuality.coerceIn(0, 2),
     )
 }
 
@@ -323,6 +339,17 @@ class SaveRepository(private val dir: File) {
         "perfect" to s.perfectExtractions.toString(),
         "totalScore" to s.totalScore.toString(),
         "achievements" to s.achievements.joinToString(","),
+        "aftertrace" to s.aftertraceEvents.joinToString(","),
+        "scars" to s.realityScars.joinToString(","),
+        "consequences" to s.consequenceEvents.joinToString(","),
+        "relationships" to s.relationshipStates.joinToString(","),
+        "companions" to s.companionStates.joinToString(","),
+        "discoveries" to s.explorationDiscoveries.joinToString(","),
+        "horror" to s.horrorEvents.joinToString(","),
+        "world" to s.livingWorldChanges.joinToString(","),
+        "inventory" to s.inventoryItems.joinToString(","),
+        "attachments" to s.weaponAttachments.joinToString(","),
+        "cosmetics" to s.cosmetics.joinToString(","),
     )
 
     private fun campaignFromMap(m: Map<String, String>): CampaignSave {
@@ -359,6 +386,17 @@ class SaveRepository(private val dir: File) {
             perfectExtractions = m["perfect"]?.toIntOrNull() ?: 0,
             totalScore = m["totalScore"]?.toIntOrNull() ?: 0,
             achievements = parseStringSet(m["achievements"]),
+            aftertraceEvents = parseStringSet(m["aftertrace"]),
+            realityScars = parseStringSet(m["scars"]),
+            consequenceEvents = parseStringSet(m["consequences"]),
+            relationshipStates = parseStringSet(m["relationships"]),
+            companionStates = parseStringSet(m["companions"]),
+            explorationDiscoveries = parseStringSet(m["discoveries"]),
+            horrorEvents = parseStringSet(m["horror"]),
+            livingWorldChanges = parseStringSet(m["world"]),
+            inventoryItems = parseStringSet(m["inventory"]),
+            weaponAttachments = parseStringSet(m["attachments"]),
+            cosmetics = parseStringSet(m["cosmetics"]),
         )
     }
 
@@ -395,6 +433,9 @@ class SaveRepository(private val dir: File) {
         "shake" to s.screenShake.toString(),
         "tutorial" to s.tutorialSeen.toString(),
         "intro" to s.introSeen.toString(),
+        "subSize" to s.subtitleSizePercent.toString(),
+        "subBg" to s.subtitleBackground.toString(),
+        "gfx" to s.graphicsQuality.toString(),
     )
 
     private fun settingsFromMap(m: Map<String, String>): GameSettings = GameSettings(
@@ -408,6 +449,9 @@ class SaveRepository(private val dir: File) {
         screenShake = m["shake"]?.toBooleanStrictOrNull() ?: true,
         tutorialSeen = m["tutorial"]?.toBooleanStrictOrNull() ?: false,
         introSeen = m["intro"]?.toBooleanStrictOrNull() ?: false,
+        subtitleSizePercent = m["subSize"]?.toIntOrNull() ?: 100,
+        subtitleBackground = m["subBg"]?.toBooleanStrictOrNull() ?: true,
+        graphicsQuality = m["gfx"]?.toIntOrNull() ?: 2,
     )
 
     // ---- low-level IO ----
