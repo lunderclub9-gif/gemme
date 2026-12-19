@@ -218,6 +218,11 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                         onCrouchChanged = viewModel::onCrouchButtonChanged,
                         onShootChanged = viewModel::onShootButtonChanged,
                         onEchoChanged = viewModel::onEchoButtonChanged,
+                        onWeaponSwitch = viewModel::onWeaponSwitchPressed,
+                        onMedkit = viewModel::onMedkitPressed,
+                        onMine = viewModel::onMinePressed,
+                        onDrone = viewModel::onDronePressed,
+                        onShield = viewModel::onShieldPressed,
                         controlScale = state.settings.controlScale,
                         controlAlpha = state.settings.controlAlpha,
                     )

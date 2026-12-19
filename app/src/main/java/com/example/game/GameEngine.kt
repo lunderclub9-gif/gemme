@@ -296,7 +296,12 @@ class GameEngine(
         pickups.clear()
         particles.clear()
         floatingTexts.clear()
+        explosiveBarrels.clear()
+        plantedMines.clear()
         buildWorldProps(m.palette.motif, levelLength)
+        listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
+            spawnExplosiveBarrel(levelLength * frac)
+        }
 
         val isMidChapterRestart = checkpoint != null && checkpoint.x > 160f
         escort = if (m.escort) {
@@ -377,7 +382,12 @@ class GameEngine(
         pickups.clear()
         particles.clear()
         floatingTexts.clear()
+        explosiveBarrels.clear()
+        plantedMines.clear()
         buildWorldProps(StageMotif.RIFT, levelLength)
+        listOf(0.3f, 0.6f).forEach { frac ->
+            spawnExplosiveBarrel(GameConstants.ENDLESS_ARENA_WIDTH * frac)
+        }
         lastCheckpoint = null
         onSoundEvent(SoundEvent.MENU_CLICK)
     }

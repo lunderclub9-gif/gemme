@@ -929,6 +929,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         touchEchoHeld = pressed
     }
 
+    fun onWeaponSwitchPressed() {
+        engine.switchWeapon()
+    }
+
+    fun onMedkitPressed() {
+        engine.useMedkit()
+    }
+
+    fun onMinePressed() {
+        engine.plantMine()
+    }
+
+    fun onDronePressed() {
+        engine.deployReconDrone()
+    }
+
+    fun onShieldPressed() {
+        engine.activateShield()
+    }
+
     fun onKeyState(key: KeyControl, pressed: Boolean) {
         when (key) {
             KeyControl.LEFT -> keyLeft = pressed

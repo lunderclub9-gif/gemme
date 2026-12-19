@@ -2,6 +2,7 @@ package com.example.game.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -53,6 +55,7 @@ import com.example.ui.theme.RiftAmber
 import com.example.ui.theme.RiftCyan
 import com.example.ui.theme.RiftDeepPlum
 import com.example.ui.theme.RiftEmber
+import com.example.ui.theme.RiftVenom
 import com.example.ui.theme.RiftWhite
 import kotlin.math.hypot
 
@@ -63,6 +66,11 @@ fun TouchControlsOverlay(
     onCrouchChanged: (Boolean) -> Unit,
     onShootChanged: (Boolean) -> Unit,
     onEchoChanged: (Boolean) -> Unit,
+    onWeaponSwitch: () -> Unit = {},
+    onMedkit: () -> Unit = {},
+    onMine: () -> Unit = {},
+    onDrone: () -> Unit = {},
+    onShield: () -> Unit = {},
     modifier: Modifier = Modifier,
     controlScale: Float = 1f,
     controlAlpha: Float = 0.75f,
@@ -75,6 +83,18 @@ fun TouchControlsOverlay(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SmallEquipmentButton("WPN", RiftCyan, controlScale, controlAlpha, onWeaponSwitch)
+            SmallEquipmentButton("MED", RiftVenom, controlScale, controlAlpha, onMedkit)
+            SmallEquipmentButton("MINE", RiftAmber, controlScale, controlAlpha, onMine)
+            SmallEquipmentButton("DRONE", RiftCyan, controlScale, controlAlpha, onDrone)
+            SmallEquipmentButton("SHIELD", RiftWhite, controlScale, controlAlpha, onShield)
+        }
         // Left-side Virtual Joystick
         VirtualJoystick(
             onMoveX = onMoveX,
@@ -286,5 +306,31 @@ private fun ActionTouchButton(
                 color = if (pressed) RiftDeepPlum else RiftWhite,
             )
         }
+    }
+}
+
+@Composable
+private fun SmallEquipmentButton(
+    label: String,
+    accent: Color,
+    scale: Float,
+    alpha: Float,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .height(28.dp * scale)
+            .clip(RoundedCornerShape(8.dp))
+            .background(RiftDeepPlum.copy(alpha = 0.62f * alpha.coerceAtLeast(0.4f)))
+            .border(1.5.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = accent,
+        )
     }
 }
