@@ -30,6 +30,7 @@ import com.example.game.ui.AchievementsScreen
 import com.example.game.ui.AftermathScreen
 import com.example.game.ui.BriefingScreen
 import com.example.game.ui.ChapterSelectScreen
+import com.example.game.ui.CinematicScreen
 import com.example.game.ui.DefeatOverlay
 import com.example.game.ui.DesertGameCanvas
 import com.example.game.ui.EndlessResultOverlay
@@ -145,6 +146,17 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (state.screen) {
+            AppScreen.CINEMATIC -> {
+                CinematicScreen(
+                    time = { viewModel.cinematicTime },
+                    cue = state.cinematicCue,
+                    paused = state.cinematicPaused,
+                    muted = state.settings.muted,
+                    onSkip = viewModel::onSkipCinematic,
+                    onTogglePause = viewModel::onToggleCinematicPause,
+                    onToggleMute = viewModel::onToggleMute,
+                )
+            }
             AppScreen.MAIN_MENU -> {
                 MainMenuScreen(
                     state = state,
@@ -153,6 +165,7 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                     onEndless = viewModel::onEndlessStart,
                     onProfile = viewModel::onOpenProfile,
                     onSettings = viewModel::onOpenSettings,
+                    onOpenCinematic = viewModel::onOpenCinematic,
                     onToggleMute = viewModel::onToggleMute,
                 )
                 if (state.showNewCampaignConfirm) {

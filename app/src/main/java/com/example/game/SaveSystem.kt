@@ -109,6 +109,7 @@ data class GameSettings(
     val controlAlphaPercent: Int = 75,
     val screenShake: Boolean = true,
     val tutorialSeen: Boolean = false,
+    val introSeen: Boolean = false,
 ) {
     val sfxGain: Float get() = if (muted) 0f else sfxVolume / 100f
     val musicGain: Float get() = if (muted) 0f else musicVolume / 100f
@@ -393,6 +394,7 @@ class SaveRepository(private val dir: File) {
         "alpha" to s.controlAlphaPercent.toString(),
         "shake" to s.screenShake.toString(),
         "tutorial" to s.tutorialSeen.toString(),
+        "intro" to s.introSeen.toString(),
     )
 
     private fun settingsFromMap(m: Map<String, String>): GameSettings = GameSettings(
@@ -405,6 +407,7 @@ class SaveRepository(private val dir: File) {
         controlAlphaPercent = m["alpha"]?.toIntOrNull() ?: 75,
         screenShake = m["shake"]?.toBooleanStrictOrNull() ?: true,
         tutorialSeen = m["tutorial"]?.toBooleanStrictOrNull() ?: false,
+        introSeen = m["intro"]?.toBooleanStrictOrNull() ?: false,
     )
 
     // ---- low-level IO ----

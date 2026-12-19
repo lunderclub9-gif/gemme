@@ -101,6 +101,7 @@ fun MainMenuScreen(
     onEndless: () -> Unit,
     onProfile: () -> Unit,
     onSettings: () -> Unit,
+    onOpenCinematic: () -> Unit,
     onToggleMute: () -> Unit,
 ) {
     val infinite = rememberInfiniteTransition(label = "menu_pulse")
@@ -234,6 +235,7 @@ fun MainMenuScreen(
                     MenuButton(text = "SOLDIER PROFILE", tag = "menu_profile_button", modifier = Modifier.weight(1f), onClick = onProfile)
                     MenuButton(text = "SETTINGS", tag = "menu_settings_button", modifier = Modifier.weight(1f), onClick = onSettings)
                 }
+                MenuButton(text = "CINEMATIC INTRO", tag = "menu_intro_button", hint = "REPLAY", onClick = onOpenCinematic)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,

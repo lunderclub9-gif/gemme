@@ -23,6 +23,11 @@ class GameFlowRobolectricTest {
     private val dt = 1f / 60f
     private fun app(): Application = ApplicationProvider.getApplicationContext()
 
+    @org.junit.Before
+    fun clearLocalData() {
+        ClearAppDataRule.clearAppData()
+    }
+
     private fun deployBriefing(vm: GameViewModel, clicks: Int) {
         repeat(clicks) { vm.onBriefingNext() }
     }
@@ -31,7 +36,11 @@ class GameFlowRobolectricTest {
     fun campaignVictoryAwardsProgressPersistsUpgradesAndResumesCheckpoint() {
         val application = app()
         val vm = GameViewModel(application)
-        assertEquals(AppScreen.MAIN_MENU, vm.uiState.value.screen)
+        // Fresh install opens on the cinematic introduction; skip it to reach the first briefing.
+        assertEquals(AppScreen.CINEMATIC, vm.uiState.value.screen)
+        vm.onSkipCinematic()
+        assertEquals(AppScreen.BRIEFING, vm.uiState.value.screen)
+        assertEquals(1, vm.uiState.value.selectedChapter)
         assertFalse(vm.uiState.value.campaign.started)
 
         vm.onRequestNewCampaign()
@@ -150,6 +159,7 @@ class GameFlowRobolectricTest {
     fun endlessRunRecordsSeparateHighScoresAndNeverTouchesCampaignSave() {
         val application = app()
         val vm = GameViewModel(application)
+        vm.onSkipCinematic()
         // Create a campaign checkpoint first.
         vm.onRequestNewCampaign()
         deployBriefing(vm, 6)
@@ -209,6 +219,7 @@ class GameFlowRobolectricTest {
     fun newCampaignRequiresConfirmationOnceProgressExists() {
         val application = app()
         val vm = GameViewModel(application)
+        vm.onSkipCinematic()
         vm.onRequestNewCampaign()
         deployBriefing(vm, 6)
         vm.onTutorialDismiss()

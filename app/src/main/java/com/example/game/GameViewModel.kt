@@ -3,6 +3,7 @@ package com.example.game
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class AppScreen {
+    CINEMATIC,
     MAIN_MENU,
     CHAPTER_SELECT,
     BRIEFING,
@@ -54,12 +56,16 @@ data class UiState(
     val notice: String? = null,
     val hapticTick: Int = 0,
     val version: String = "1.0",
+    val cinematicCue: CinematicCue? = null,
+    val cinematicPaused: Boolean = false,
+    val cinematicReturnsToMenu: Boolean = false,
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val repository = SaveRepository(application.filesDir)
     private val audio = RetroAudioEngine()
+    private val cinematicAudio = CinematicAudioEngine()
     private val adGate: AdGate = DisabledAdGate
 
     private val campaignLoad = repository.loadCampaign()
@@ -90,11 +96,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var lastSeenCheckpointVersion: Int = 0
     private var lastHudHp: Int = GameConstants.PLAYER_MAX_HP
     private var pendingVolley: Int = 0
+    private var cinematicLifecyclePaused: Boolean = false
 
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     var frameVersion by mutableLongStateOf(0L)
+        private set
+
+    /** Playback position of the opening cinematic. Rendered directly by the canvas. */
+    var cinematicTime by mutableFloatStateOf(0f)
         private set
 
     init {
@@ -104,6 +115,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine.setSoldierProgress(campaign.soldier)
         engine.screenShakeEnabled = s.screenShake
         engine.highQuality = s.highQuality
+        if (_uiState.value.screen == AppScreen.CINEMATIC) startCinematicAudio()
     }
 
     private fun buildInitialState(): UiState {
@@ -116,14 +128,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             repository.saveCampaign(campaign)
         }
         val initialHud = engine.getHudSnapshot(muted = savedSettings.muted)
+        // First launch of a new install opens with the cinematic introduction.
+        val showIntro = !savedSettings.introSeen && !savedCampaign.started
         return UiState(
-            screen = AppScreen.MAIN_MENU,
+            screen = if (showIntro) AppScreen.CINEMATIC else AppScreen.MAIN_MENU,
             hud = initialHud,
             campaign = campaign,
             endless = savedEndless,
             settings = savedSettings,
             achievements = Achievements.evaluate(campaign, savedEndless),
             version = appVersion(),
+            cinematicCue = if (showIntro) CinematicScript.cueAt(0f) else null,
         )
     }
 
@@ -273,9 +288,80 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun cinematicGain(s: GameSettings = settings): Float = CinematicAudioEngine.gainFor(s)
+
+    private fun startCinematicAudio() {
+        audio.setMusicEnabled(false)
+        audio.setMusicTheme(0)
+        cinematicTime = 0f
+        cinematicLifecyclePaused = false
+        cinematicAudio.start({ cinematicTime }, cinematicGain())
+    }
+
+    private fun beginCinematic(returnsToMenu: Boolean) {
+        if (_uiState.value.screen == AppScreen.CINEMATIC) return
+        startCinematicAudio()
+        refreshFromMemory {
+            it.copy(
+                screen = AppScreen.CINEMATIC,
+                cinematicPaused = false,
+                cinematicReturnsToMenu = returnsToMenu,
+                cinematicCue = CinematicScript.cueAt(0f),
+                showNewCampaignConfirm = false,
+                pendingTutorial = false,
+                activeFieldLine = null,
+                outcome = null,
+            )
+        }
+    }
+
+    /** Replays the opening cinematic from the main menu. */
+    fun onOpenCinematic() {
+        if (_uiState.value.screen != AppScreen.MAIN_MENU) return
+        audio.play(SoundEvent.MENU_CLICK)
+        beginCinematic(returnsToMenu = true)
+    }
+
+    fun onSkipCinematic() {
+        if (_uiState.value.screen != AppScreen.CINEMATIC) return
+        audio.play(SoundEvent.MENU_CLICK)
+        finishCinematic()
+    }
+
+    private fun finishCinematic() {
+        if (_uiState.value.screen != AppScreen.CINEMATIC) return
+        val toMenu = _uiState.value.cinematicReturnsToMenu
+        cinematicLifecyclePaused = false
+        cinematicAudio.stop()
+        if (!settings.introSeen) {
+            settings = settings.copy(introSeen = true)
+            persistSettings()
+        }
+        if (toMenu) {
+            refreshFromMemory {
+                it.copy(
+                    screen = AppScreen.MAIN_MENU,
+                    cinematicPaused = false,
+                    cinematicReturnsToMenu = false,
+                    cinematicCue = null,
+                )
+            }
+        } else {
+            refreshFromMemory()
+            openBriefing(1)
+        }
+    }
+
+    fun onToggleCinematicPause() {
+        if (_uiState.value.screen != AppScreen.CINEMATIC) return
+        val paused = !_uiState.value.cinematicPaused
+        updateState { it.copy(cinematicPaused = paused) }
+        if (paused) cinematicAudio.pause() else if (!cinematicLifecyclePaused) cinematicAudio.resume()
+    }
+
     fun onRequestNewCampaign() {
         if (!campaign.started) {
-            confirmNewCampaign()
+            if (!settings.introSeen) beginCinematic(returnsToMenu = false) else confirmNewCampaign()
         } else {
             updateState { it.copy(showNewCampaignConfirm = true) }
         }
@@ -294,7 +380,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         persistCampaign()
         audio.play(SoundEvent.MENU_CLICK)
         updateState { it.copy(showNewCampaignConfirm = false) }
-        openBriefing(1)
+        if (!settings.introSeen) beginCinematic(returnsToMenu = false) else openBriefing(1)
     }
 
     fun onOpenChapterSelect() {
@@ -320,6 +406,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showNewCampaignConfirm = false,
             pendingTutorial = false,
             activeFieldLine = null,
+            cinematicCue = null,
+            cinematicPaused = false,
+            cinematicReturnsToMenu = false,
         )
     }
 
@@ -497,6 +586,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppPaused() {
+        if (_uiState.value.screen == AppScreen.CINEMATIC) {
+            cinematicLifecyclePaused = true
+            cinematicAudio.pause()
+            persistSettings()
+            return
+        }
         if (engine.scene == GameScene.DESERT_LEVEL) {
             if (!engine.paused) engine.setPaused(true)
             if (engine.mode == GameMode.CAMPAIGN) persistCheckpoint()
@@ -507,7 +602,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppResumed() {
-        if (_uiState.value.screen == AppScreen.MISSION && engine.scene == GameScene.DESERT_LEVEL && !engine.paused) {
+        val s = _uiState.value
+        if (s.screen == AppScreen.CINEMATIC) {
+            val wasPaused = cinematicLifecyclePaused
+            cinematicLifecyclePaused = false
+            if (wasPaused && !s.cinematicPaused) cinematicAudio.resume()
+            return
+        }
+        if (s.screen == AppScreen.MISSION && engine.scene == GameScene.DESERT_LEVEL && !engine.paused) {
             audio.setMusicEnabled(true)
         }
     }
@@ -516,6 +618,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val newMuted = !settings.muted
         settings = settings.copy(muted = newMuted)
         audio.setMuted(newMuted)
+        cinematicAudio.setGain(cinematicGain(settings))
         persistSettings()
         refreshFromMemory()
     }
@@ -561,6 +664,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         settings = clean
         audio.setVolumes(clean.musicVolume, clean.sfxVolume)
         audio.setMuted(clean.muted)
+        cinematicAudio.setGain(cinematicGain(clean))
         engine.screenShakeEnabled = clean.screenShake
         engine.highQuality = clean.highQuality
         persistSettings()
@@ -799,6 +903,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun tickFrame(dtSeconds: Float) {
         val state = _uiState.value
+        if (state.screen == AppScreen.CINEMATIC) {
+            if (!state.cinematicPaused && !cinematicLifecyclePaused) {
+                val total = CinematicScript.TOTAL_DURATION
+                val next = (cinematicTime + dtSeconds).coerceAtMost(total)
+                cinematicTime = next
+                val cue = CinematicScript.cueAt(next)
+                if (cue != state.cinematicCue) updateState { it.copy(cinematicCue = cue) }
+                if (next >= total) finishCinematic()
+            }
+            return
+        }
         if (state.screen != AppScreen.MISSION) return
 
         val keyMoveX = (if (keyRight) 1f else 0f) - (if (keyLeft) 1f else 0f)
@@ -879,6 +994,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun onBackPressed(): Boolean {
         val s = _uiState.value
         return when (s.screen) {
+            AppScreen.CINEMATIC -> {
+                if (s.cinematicPaused) onToggleCinematicPause() else onSkipCinematic()
+                true
+            }
             AppScreen.MAIN_MENU -> {
                 if (s.showNewCampaignConfirm) {
                     onCancelNewCampaign()
@@ -925,6 +1044,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         persistSettings()
         audio.setMusicEnabled(false)
         audio.release()
+        cinematicAudio.release()
     }
 
     enum class KeyControl { LEFT, RIGHT, JUMP, CROUCH, SHOOT }

@@ -48,6 +48,9 @@ class PixelSprites {
     val escortVehicle: ImageBitmap
     val groundTile: ImageBitmap
 
+    /** Close-up portrait of Elias Voss for the opening cinematic. Same palette as the in-game sprite. */
+    val eliasPortrait: ImageBitmap
+
     init {
         val playerPalette = mapOf(
             '.' to 0x00000000,
@@ -836,6 +839,73 @@ class PixelSprites {
                 ".....KK......KK.....",
             ),
             propPalette,
+        )
+
+        // Elias Voss close-up portrait: 36 x 40 pixels, drawn at 4.6x in the cinematic.
+        val portraitPalette = mapOf(
+            '.' to 0x00000000,
+            'K' to 0xFF140D1B.toInt(),
+            'H' to 0xFFF0BE86.toInt(),
+            'h' to 0xFFD99B62.toInt(),
+            'd' to 0xFF9C6034.toInt(),
+            'D' to 0xFF2A1A22.toInt(),
+            'R' to 0xFFE84A3C.toInt(),
+            'r' to 0xFF9E2620.toInt(),
+            'V' to 0xFF24F0FF.toInt(),
+            'v' to 0xFF0FA2B8.toInt(),
+            'W' to 0xFFFFF8EE.toInt(),
+            'S' to 0xFFD99B62.toInt(),
+            's' to 0xFF9C6034.toInt(),
+            'B' to 0xFF285B8E.toInt(),
+            'b' to 0xFF1B3C61.toInt(),
+            'G' to 0xFF8A95A5.toInt(),
+            'g' to 0xFF475060.toInt(),
+            'A' to 0xFFFFB627.toInt(),
+        )
+        eliasPortrait = bakeSprite(
+            listOf(
+                ".............KKKKKKKKKK.............",
+                "..........KKKHHHHHHHHHHKKK..........",
+                "........KKHHHHHHHHHHHHHHHHKK........",
+                ".......KHHHHHhhhhhhhhHHHHHHK........",
+                "......KHHHhhhhhhhhhhhhhhHHHK........",
+                ".....KHHhhhdhhhhhhhhhhhdhhhHK.......",
+                ".....KHhhhhdhhhhhhhhhhhhhdhhHK......",
+                "....KHhhhhKRRRRRRRRRRRRRRKhhhHK.....",
+                "....KHhhhKRRRRRRRRRRRRRRRRKhhhHK....",
+                "....KHhhhKRRRRRRRRRRRRRRRRKhhhHK....",
+                "....KHhhhKrRRRRRRRRRRRRRRrKhhhHK....",
+                "....KddddKrRRRRRRRRRRRRRRrKddddK....",
+                "...KHHhhhhKKKKKKKKKKKKKKKKhhhhHK....",
+                "...KHHhhhhhKVVVVVVVVVVVVKhhhhhHK....",
+                "...KHhhhhhhKVVWWVVVVVVVVKhhhhhhK....",
+                "...KhhhhhhhKVVWWVVVVVVVVKhhhhhhhK...",
+                "...KhhhhhhhKVVVVVVVVVVVVKhhhhhhhK...",
+                "...KhhhhhhhKKVVVVVVVVVVKKhhhhhhhK...",
+                "...KhhhhhhhKSSDDDDDDDDSSKhhhhhhK....",
+                "....KhhhhhhKSSSSDDSSSSSSKhhhhhhK....",
+                "....KhhhhhhKSSSSSSSSSSSSKhhhhhhK....",
+                ".....KhhhhhKSSSDSSSSSSSSKhhhhhK.....",
+                ".....KhhhhhKSSSSSDSSSSSSKhhhhhK.....",
+                ".....KhhhhhKSSSSSSSSSSSSKhhhhhK.....",
+                "......KhhhhKSDDDDDDDDDDSKhhhhK......",
+                "......KhhhhKSSSSSSSSSSSSKhhhhK......",
+                ".......KhhhKSSSSSSSSSSSSKhhhK.......",
+                "........KddKSSSSSSSSSSSSKddK........",
+                ".........KKKSSSSSSSSSSSSKKK.........",
+                "...........KKssssssssssKK...........",
+                ".........KKBBKKssssssKKBBKK.........",
+                ".......KKBBBBBBKKKKKKBBBBBBKK.......",
+                ".....KKBBBBbBBBBBBBBBBbBBBBBBKK.....",
+                "...KKBBBBBbbBBBBBBBBBBbbBBBBBKK.....",
+                "..KKBBBBBBbbbBBBBGGGGBBBBbbBBBBBKK..",
+                ".KKBBBBBBbbbbBBBGAAAGBBBbbbbBBBBBBK.",
+                "KBBBBBBbbbbbBBBGGGGGBBBbbbbbBBBBBBBK",
+                "KbbbbbbbbbbbKKGGGGGGGKKbbbbbbbbbbbbK",
+                "KbbbbbbbbbbbKKGGGGGGGGGKKbbbbbbbbbbK",
+                "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+            ),
+            portraitPalette,
         )
 
         // Tileable sandstone desert floor block

@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.rules.RuleChain
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,8 +20,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w800dp-h360dp-land")
 class RiftRunnerRobolectricTest {
 
+    private val composeRule = createAndroidComposeRule<MainActivity>()
+
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val ruleChain: RuleChain = RuleChain.outerRule(ClearAppDataRule()).around(composeRule)
 
     @Test
     fun appMetadataUsesRiftRunnerNameAndPackage() {
@@ -32,10 +35,18 @@ class RiftRunnerRobolectricTest {
     @Test
     fun mainMenuOpensMainMenuButtonsAndNavigationToSettings() {
         composeRule.mainClock.autoAdvance = false
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("cinematic_skip_button").assertIsDisplayed().performClick()
+        composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.onNodeWithTag("briefing_back_button").assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(100L)
 
         composeRule.onNodeWithTag("menu_new_campaign_button").assertIsDisplayed()
         composeRule.onNodeWithTag("menu_continue_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("menu_intro_button").assertIsDisplayed()
         composeRule.onNodeWithTag("menu_endless_button").assertIsDisplayed()
         composeRule.onNodeWithTag("menu_profile_button").assertIsDisplayed()
         composeRule.onNodeWithTag("menu_settings_button").assertIsDisplayed()
@@ -58,9 +69,12 @@ class RiftRunnerRobolectricTest {
     @Test
     fun newCampaignRunsBriefingTutorialGameplayAndPauseToMenu() {
         composeRule.mainClock.autoAdvance = false
+        composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("menu_new_campaign_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("cinematic_skip_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("cinematic_skip_button").performClick()
         composeRule.mainClock.advanceTimeBy(100L)
 
         // Chapter 1 briefing: step through every radio transmission until DEPLOY.
@@ -97,6 +111,14 @@ class RiftRunnerRobolectricTest {
     @Test
     fun endlessSurvivalStartsIndependentlyAndCanReturnToMenu() {
         composeRule.mainClock.autoAdvance = false
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.waitForIdle()
+
+        // Leave the first-launch cinematic and briefing, then start Endless from the menu.
+        composeRule.onNodeWithTag("cinematic_skip_button").assertIsDisplayed().performClick()
+        composeRule.mainClock.advanceTimeBy(100L)
+        composeRule.onNodeWithTag("briefing_back_button").assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(100L)
 
         composeRule.onNodeWithTag("menu_endless_button").assertIsDisplayed().performClick()
