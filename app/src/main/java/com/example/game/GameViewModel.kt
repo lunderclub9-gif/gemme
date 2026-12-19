@@ -21,6 +21,9 @@ enum class AppScreen {
     PROFILE,
     SETTINGS,
     ACHIEVEMENTS,
+    LOADOUT,
+    INVENTORY,
+    ENDING_GALLERY,
 }
 
 data class MissionOutcome(
@@ -683,6 +686,36 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         updateState { it.copy(screen = AppScreen.MAIN_MENU) }
     }
 
+    fun onOpenLoadout() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.LOADOUT) }
+    }
+
+    fun onCloseLoadout() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
+    fun onOpenInventory() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.INVENTORY) }
+    }
+
+    fun onCloseInventory() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
+    fun onOpenEndingGallery() {
+        audio.play(SoundEvent.MENU_CLICK)
+        updateState { it.copy(screen = AppScreen.ENDING_GALLERY) }
+    }
+
+    fun onCloseEndingGallery() {
+        audio.play(SoundEvent.UI_BACK)
+        updateState { it.copy(screen = AppScreen.MAIN_MENU) }
+    }
+
     fun onDismissNotice() {
         updateState { it.copy(notice = null) }
     }
@@ -1036,6 +1069,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             AppScreen.PROFILE -> { onCloseProfile(); true }
             AppScreen.SETTINGS -> { onCloseSettings(); true }
             AppScreen.ACHIEVEMENTS -> { onCloseAchievements(); true }
+            AppScreen.LOADOUT -> { onCloseLoadout(); true }
+            AppScreen.INVENTORY -> { onCloseInventory(); true }
+            AppScreen.ENDING_GALLERY -> { onCloseEndingGallery(); true }
         }
     }
 

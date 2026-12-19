@@ -101,6 +101,9 @@ fun MainMenuScreen(
     onEndless: () -> Unit,
     onProfile: () -> Unit,
     onSettings: () -> Unit,
+    onLoadout: () -> Unit,
+    onInventory: () -> Unit,
+    onEndingGallery: () -> Unit,
     onOpenCinematic: () -> Unit,
     onToggleMute: () -> Unit,
 ) {
@@ -234,6 +237,11 @@ fun MainMenuScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
                     MenuButton(text = "SOLDIER PROFILE", tag = "menu_profile_button", modifier = Modifier.weight(1f), onClick = onProfile)
                     MenuButton(text = "SETTINGS", tag = "menu_settings_button", modifier = Modifier.weight(1f), onClick = onSettings)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                    MenuButton(text = "LOADOUT", tag = "menu_loadout_button", modifier = Modifier.weight(1f), onClick = onLoadout)
+                    MenuButton(text = "INVENTORY", tag = "menu_inventory_button", modifier = Modifier.weight(1f), onClick = onInventory)
+                    MenuButton(text = "ENDINGS", tag = "menu_endings_button", modifier = Modifier.weight(1f), onClick = onEndingGallery)
                 }
                 MenuButton(text = "CINEMATIC INTRO", tag = "menu_intro_button", hint = "REPLAY", onClick = onOpenCinematic)
                 Row(
