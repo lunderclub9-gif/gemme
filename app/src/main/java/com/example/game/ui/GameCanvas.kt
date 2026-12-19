@@ -10,8 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -133,7 +135,10 @@ fun DesertGameCanvas(
             // 7. Enemies
             drawEnemies(engine, sprites, camX)
 
-            // 8. Player
+            // 8. Echo ghost (ECHO SHIFT)
+            drawEchoGhost(engine, sprites, camX)
+
+            // 9. Player
             drawPlayer(engine, sprites, camX)
 
             // 9. Projectiles
@@ -144,6 +149,9 @@ fun DesertGameCanvas(
             drawParticles(engine, camX)
             drawFloatingTexts(engine, camX, textPaint, shadowPaint)
 
+            // 10b. Cinematic atmosphere: fog, light rays, vignette, foreground motes
+            drawAtmosphere(engine, camX)
+
             // 11. Screen flash overlay
             if (engine.screenFlashTimer > 0f) {
                 val alpha = (engine.screenFlashTimer / 0.2f).coerceIn(0f, 0.5f)
@@ -152,6 +160,25 @@ fun DesertGameCanvas(
                     topLeft = Offset.Zero,
                     size = Size(GameConstants.WORLD_WIDTH, GameConstants.WORLD_HEIGHT),
                 )
+            }
+
+            // 12. ECHO SHIFT world tint and scanlines
+            if (engine.echoActive) {
+                val pulse = 0.08f + 0.04f * sin(engine.worldTime * 12f)
+                drawRect(
+                    color = Color(0xFF24F0FF).copy(alpha = pulse),
+                    topLeft = Offset.Zero,
+                    size = Size(GameConstants.WORLD_WIDTH, GameConstants.WORLD_HEIGHT),
+                )
+                var lineY = 0f
+                while (lineY < GameConstants.WORLD_HEIGHT) {
+                    drawRect(
+                        color = Color(0xFFB8FFFF).copy(alpha = 0.05f),
+                        topLeft = Offset(0f, lineY),
+                        size = Size(GameConstants.WORLD_WIDTH, 2f),
+                    )
+                    lineY += 48f
+                }
             }
         }
     }
@@ -326,6 +353,12 @@ private fun DrawScope.drawWorldProps(
             PropType.RIFT_CRYSTAL -> sprites.riftCrystal
             PropType.WRECK -> sprites.wreck
         }
+        val propAlpha = when (prop.type) {
+            PropType.LAMP_POST -> 0.72f + 0.28f * (0.5f + 0.5f * sin(engine.worldTime * 9f + prop.x * 0.07f))
+            PropType.RIFT_CRYSTAL -> 0.75f + 0.25f * (0.5f + 0.5f * sin(engine.worldTime * 4f + prop.x * 0.1f))
+            PropType.CONSOLE -> 0.85f + 0.15f * (0.5f + 0.5f * sin(engine.worldTime * 2.5f + prop.x * 0.05f))
+            else -> 1f
+        }
         val baseH = when (prop.type) {
             PropType.RUIN_PILLAR -> 132f
             PropType.CACTUS -> 86f
@@ -344,6 +377,7 @@ private fun DrawScope.drawWorldProps(
             image = img,
             dstOffset = IntOffset(sx.toInt(), (GameConstants.GROUND_Y - baseH).toInt()),
             dstSize = IntSize(w.toInt(), baseH.toInt()),
+            alpha = propAlpha,
             filterQuality = FilterQuality.None,
         )
     }
@@ -500,6 +534,11 @@ private fun enemySprite(sprites: PixelSprites, e: Enemy): ImageBitmap {
         EnemyType.SPITTER -> if (flashed) sprites.spitterFlash else sprites.spitterFrames[(e.animTime * 7f).toInt() % sprites.spitterFrames.size]
         EnemyType.ELITE -> if (flashed) sprites.eliteFlash else sprites.eliteFrames[(e.animTime * 8f).toInt() % sprites.eliteFrames.size]
         EnemyType.BOSS -> if (flashed) sprites.bossFlash else sprites.bossFrames[(e.animTime * 5f).toInt() % sprites.bossFrames.size]
+        EnemyType.HUNTER -> if (flashed) sprites.stalkerFlash else sprites.stalkerFrames[(e.animTime * 13f).toInt() % sprites.stalkerFrames.size]
+        EnemyType.SHIFTER -> if (flashed) sprites.batFlash else sprites.batFrames[(e.animTime * 11f).toInt() % sprites.batFrames.size]
+        EnemyType.MIMIC -> if (flashed) sprites.scorpionFlash else sprites.scorpionFrames[(e.animTime * 9f).toInt() % sprites.scorpionFrames.size]
+        EnemyType.GUARDIAN -> if (flashed) sprites.bruteFlash else sprites.bruteFrames[(e.animTime * 6f).toInt() % sprites.bruteFrames.size]
+        EnemyType.ECHO_STALKER -> if (flashed) sprites.eliteFlash else sprites.eliteFrames[(e.animTime * 8f).toInt() % sprites.eliteFrames.size]
     }
 }
 
@@ -513,7 +552,13 @@ private fun DrawScope.drawEnemies(
         val sx = e.x - camX
         if (sx < -240f || sx > GameConstants.WORLD_WIDTH + 240f) continue
 
-        val flying = e.type == EnemyType.MUTANT_BAT
+        val flying = e.type == EnemyType.MUTANT_BAT || e.type == EnemyType.SHIFTER
+        val rim = Color(engine.palette.accent).copy(alpha = if (e.isBoss) 0.22f else 0.12f)
+        drawCircle(
+            color = rim,
+            radius = e.width * 0.55f,
+            center = Offset(sx + e.width / 2f, e.y + e.height / 2f),
+        )
         drawOval(
             color = Color.Black.copy(alpha = if (flying) 0.25f else if (e.isBoss) 0.55f else 0.45f),
             topLeft = Offset(sx + 8f, GameConstants.GROUND_Y - (if (e.isBoss) 12f else 7f)),
@@ -560,6 +605,53 @@ private fun DrawScope.drawEnemyHpBar(e: Enemy, sx: Float) {
     drawRect(Color(0xFFFF5A36), Offset(barX, barY), Size(barW * ratio, 6f))
 }
 
+private fun DrawScope.drawEchoGhost(
+    engine: GameEngine,
+    sprites: PixelSprites,
+    camX: Float,
+) {
+    val g = engine.echoGhost ?: return
+    if (!engine.echoActive) return
+    val sx = g.x - camX
+    if (sx < -160f || sx > GameConstants.WORLD_WIDTH + 160f) return
+
+    // Cyan rift aura behind the ghost
+    drawCircle(
+        color = Color(0x3324F0FF),
+        radius = 62f,
+        center = Offset(sx + g.width / 2f, g.y + g.height / 2f),
+    )
+    drawOval(
+        color = Color(0x8824F0FF),
+        topLeft = Offset(sx - 6f, GameConstants.GROUND_Y - 8f),
+        size = Size(g.width + 12f, 12f),
+    )
+
+    val img = when {
+        g.crouching -> sprites.playerCrouch
+        g.moving -> sprites.playerRun[(engine.worldTime * 11f).toInt().mod(sprites.playerRun.size)]
+        else -> sprites.playerIdle
+    }
+    val drawW = if (g.crouching) 84f else 80f
+    val drawH = 88f
+    val drawX = sx - (drawW - g.width) / 2f
+    val drawY = (g.y + g.height) - drawH + 4f
+    withTransform({
+        if (!g.facingRight) {
+            scale(scaleX = -1f, scaleY = 1f, pivot = Offset(sx + g.width / 2f, g.y + g.height / 2f))
+        }
+    }) {
+        drawImage(
+            image = img,
+            dstOffset = IntOffset(drawX.toInt(), drawY.toInt()),
+            dstSize = IntSize(drawW.toInt(), drawH.toInt()),
+            alpha = 0.62f,
+            colorFilter = ColorFilter.tint(Color(0xFF7DF9FF), BlendMode.SrcIn),
+            filterQuality = FilterQuality.None,
+        )
+    }
+}
+
 private fun DrawScope.drawPlayer(
     engine: GameEngine,
     sprites: PixelSprites,
@@ -577,6 +669,12 @@ private fun DrawScope.drawPlayer(
     val distFromGround = (GameConstants.GROUND_Y - (p.y + p.height)).coerceAtLeast(0f)
     val shadowScale = (1f - distFromGround / 300f).coerceIn(0.35f, 1f)
     val sw = p.width * 1.1f * shadowScale
+    val rimColor = Color(engine.palette.accent).copy(alpha = 0.18f)
+    drawCircle(
+        color = rimColor,
+        radius = p.width * 0.7f,
+        center = Offset(sx + p.width / 2f, p.y + p.height / 2f),
+    )
     drawOval(
         color = Color.Black.copy(alpha = 0.42f * shadowScale),
         topLeft = Offset(sx + p.width / 2f - sw / 2f, GameConstants.GROUND_Y - 7f),
@@ -624,6 +722,25 @@ private fun DrawScope.drawBullets(engine: GameEngine, camX: Float) {
         if (!b.active) continue
         val sx = b.x - camX
         val trailDir = if (b.vx > 0f) -1f else 1f
+        if (b.isEcho) {
+            drawRect(
+                color = Color(0x5524F0FF),
+                topLeft = Offset(sx + if (trailDir < 0f) -30f else b.width, b.y + 1f),
+                size = Size(30f, b.height - 2f),
+            )
+            drawRoundRect(
+                color = Color(0xFF24F0FF),
+                topLeft = Offset(sx, b.y),
+                size = Size(b.width, b.height),
+                cornerRadius = CornerRadius(4f, 4f),
+            )
+            drawRect(
+                color = Color(0xFFE8FFFF),
+                topLeft = Offset(sx + 4f, b.y + 2f),
+                size = Size(b.width - 8f, b.height - 4f),
+            )
+            continue
+        }
         drawRect(
             color = Color(0x8824F0FF),
             topLeft = Offset(sx + if (trailDir < 0f) -26f else b.width, b.y + 2f),
@@ -681,5 +798,73 @@ private fun DrawScope.drawFloatingTexts(
         textPaint.color = ft.colorArgb.toInt()
         canvas.drawText(ft.text, sx + 2f, ft.y + 2f, shadowPaint)
         canvas.drawText(ft.text, sx, ft.y, textPaint)
+    }
+}
+
+private fun DrawScope.drawAtmosphere(engine: GameEngine, camX: Float) {
+    val p = engine.palette
+    val time = engine.worldTime
+    val accent = Color(p.accent)
+    val highlight = Color(p.highlight)
+    val mid = Color(p.mid)
+
+    // Animated fog band
+    val fogAlpha = 0.10f + 0.06f * sin(time * 0.7f)
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(mid.copy(alpha = fogAlpha), Color.Transparent, accent.copy(alpha = fogAlpha * 0.6f)),
+            startY = 0f,
+            endY = GameConstants.GROUND_Y,
+        ),
+        topLeft = Offset.Zero,
+        size = Size(GameConstants.WORLD_WIDTH, GameConstants.GROUND_Y),
+    )
+
+    // Volumetric light rays
+    for (i in 0 until 4) {
+        val baseX = (i * 320f + (camX * 0.05f)) % (GameConstants.WORLD_WIDTH + 200f)
+        val rayX = baseX - 100f + sin(time * 0.4f + i) * 40f
+        drawRect(
+            color = accent.copy(alpha = 0.045f + 0.02f * sin(time * 1.1f + i)),
+            topLeft = Offset(rayX, 0f),
+            size = Size(70f, GameConstants.GROUND_Y),
+        )
+    }
+
+    // Rift distortion lines during ECHO SHIFT
+    if (engine.echoActive) {
+        var y = 0f
+        while (y < GameConstants.GROUND_Y) {
+            val offset = sin(time * 18f + y * 0.05f) * 6f
+            drawRect(
+                color = Color(0xFF24F0FF).copy(alpha = 0.07f),
+                topLeft = Offset(offset, y),
+                size = Size(GameConstants.WORLD_WIDTH, 1.5f),
+            )
+            y += 24f
+        }
+    }
+
+    // Vignette
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)),
+            center = Offset(GameConstants.WORLD_WIDTH / 2f, GameConstants.GROUND_Y / 2f),
+            radius = GameConstants.WORLD_WIDTH * 0.62f,
+        ),
+        topLeft = Offset.Zero,
+        size = Size(GameConstants.WORLD_WIDTH, GameConstants.WORLD_HEIGHT),
+    )
+
+    // Foreground dust motes
+    val moteCount = if (engine.highQuality) 14 else 6
+    for (i in 0 until moteCount) {
+        val mx = ((i * 197f + time * (30f + i * 7f) - camX * 0.9f) % (GameConstants.WORLD_WIDTH + 40f)) - 20f
+        val my = 80f + (i * 73f % (GameConstants.GROUND_Y - 120f)) + sin(time * 1.6f + i) * 8f
+        drawRect(
+            color = highlight.copy(alpha = 0.35f),
+            topLeft = Offset(mx, my),
+            size = Size(3f, 3f),
+        )
     }
 }

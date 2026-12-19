@@ -101,6 +101,9 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_J, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_ENTER -> {
                 gameViewModel.onKeyState(KeyControl.SHOOT, pressed); true
             }
+            KeyEvent.KEYCODE_Q -> {
+                gameViewModel.onKeyState(KeyControl.ECHO, pressed); true
+            }
             KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_ESCAPE -> {
                 if (pressed) gameViewModel.onTogglePause(); true
             }
@@ -208,6 +211,7 @@ fun RiftRunnerApp(viewModel: GameViewModel) {
                         onJumpChanged = viewModel::onJumpButtonChanged,
                         onCrouchChanged = viewModel::onCrouchButtonChanged,
                         onShootChanged = viewModel::onShootButtonChanged,
+                        onEchoChanged = viewModel::onEchoButtonChanged,
                         controlScale = state.settings.controlScale,
                         controlAlpha = state.settings.controlAlpha,
                     )

@@ -106,6 +106,27 @@ class GameEngine(
     private var nextCheckpointX: Float = 0f
     private var bossCheckpointDone: Boolean = false
 
+    // ECHO SHIFT / THE LIVING RIFT state
+    var echoCharge: Float = 0f
+        internal set
+    var echoActive: Boolean = false
+        private set
+    var echoTimeLeft: Float = 0f
+        private set
+    var echoAdaptStacks: Int = 0
+        private set
+    var echoGhost: EchoGhost? = null
+        private set
+
+    private var echoElapsed: Float = 0f
+    private var echoSampleAccum: Float = 0f
+    private var echoActivatedAt: Float = 0f
+    private var echoPlayback: List<EchoSample> = emptyList()
+    private var echoPendingShots: MutableList<EchoShot> = mutableListOf()
+    private val echoHistory = ArrayDeque<EchoSample>()
+    private val echoShotHistory = ArrayDeque<EchoShot>()
+    private var prevEchoHeld: Boolean = false
+
     // Events drained by the ViewModel
     val pendingFieldLines = ArrayDeque<CampaignLine>()
     val collectedEvidence = mutableListOf<String>()
@@ -129,6 +150,86 @@ class GameEngine(
     val particles = mutableListOf<Particle>()
     val floatingTexts = mutableListOf<FloatingText>()
     val worldProps = mutableListOf<WorldProp>()
+    val explosiveBarrels = mutableListOf<ExplosiveBarrel>()
+    val breakableBarriers = mutableListOf<BreakableBarrier>()
+    val environmentalTraps = mutableListOf<EnvironmentalTrap>()
+    val coverObjects = mutableListOf<CoverObject>()
+    val plantedMines = mutableListOf<ExplosiveBarrel>()
+    val battlefieldEvents = mutableListOf<BattlefieldEvent>()
+    val aftertraceEvents = mutableListOf<AftertraceEvent>()
+    val realityScars = mutableListOf<RealityScar>()
+    val consequenceEvents = mutableListOf<ConsequenceEvent>()
+    val relationships = mutableListOf<RelationshipState>()
+    val companions = mutableListOf<CompanionState>()
+    val explorationDiscoveries = mutableListOf<ExplorationDiscovery>()
+    val horrorEvents = mutableListOf<HorrorEvent>()
+    val livingWorldChanges = mutableListOf<LivingWorldChange>()
+    val riftEcosystem = mutableListOf<RiftEcosystemNode>()
+    val inventory = mutableListOf<InventoryItem>()
+    val attachments = mutableListOf<WeaponAttachment>()
+    val cosmetics = mutableListOf<CosmeticItem>()
+
+    // Phase 8 cinematic / dialogue state.
+    var activeCinematic: CinematicScene? = null
+        private set
+    var cinematicShotIndex: Int = 0
+        private set
+    var cinematicTime: Float = 0f
+        private set
+    var cinematicPaused: Boolean = false
+        private set
+    var pendingDialogueChoice: DialogueChoice? = null
+        private set
+
+    // Hunter memory (bounded).
+    var playerJumpCount: Int = 0
+        private set
+    val weaponUsage = mutableMapOf<WeaponType, Int>()
+    var riftUsageCount: Int = 0
+        private set
+    var retreatCount: Int = 0
+        private set
+
+    // Phase 5: Reality / Rift dimension and corruption.
+    var currentDimension: GameDimension = GameDimension.REALITY
+        private set
+    var corruption: Float = 0f
+        private set
+    var riftEnergy: Float = 0f
+        private set
+
+    var timeBreakActive: Boolean = false
+        private set
+    var timeBreakTimer: Float = 0f
+        private set
+    var timeBreakCooldown: Float = 0f
+        private set
+    var echoVisionActive: Boolean = false
+        private set
+    var echoVisionTimer: Float = 0f
+        private set
+    var echoVisionCooldown: Float = 0f
+        private set
+    var futureShadowActive: Boolean = false
+        private set
+    var futureShadowTimer: Float = 0f
+        private set
+    var futureShadowCooldown: Float = 0f
+        private set
+
+    // Mid-combat temporary upgrades.
+    var tempWeaponDamageBonus: Int = 0
+        private set
+    var tempReloadMultiplier: Float = 1f
+        private set
+    var tempMoveSpeedMultiplier: Float = 1f
+        private set
+    var tempShieldStrength: Int = 0
+        private set
+    var tempRiftRecovery: Float = 1f
+        private set
+    var tempEquipmentEffect: Float = 1f
+        private set
 
     init {
         buildWorldProps(mission.palette.motif, 4400f)
@@ -179,6 +280,8 @@ class GameEngine(
         reinforcementTimer = 0f
         surviveSpawnTimer = 0f
         prevJumpPressed = false
+        resetEchoState()
+        resetPhase5State()
         wave = 0
         waveBreakTimer = 0f
         survivalSeconds = 0f
@@ -264,6 +367,8 @@ class GameEngine(
         reachedFieldLines.clear()
         pendingFieldLines.clear()
         collectedEvidence.clear()
+        resetEchoState()
+        resetPhase5State()
         escapeEscortState()
 
         bullets.clear()
@@ -413,6 +518,7 @@ class GameEngine(
             EnemyType.SPITTER -> 320f
             EnemyType.ELITE -> 300f
             EnemyType.BOSS -> 560f
+            EnemyType.GUARDIAN -> 420f
             else -> 240f
         }
         val minX = patrolMinOverride ?: max(60f, x - halfSpan)
@@ -448,11 +554,16 @@ class GameEngine(
             EnemyType.SPITTER -> { w = GameConstants.SPITTER_W; h = GameConstants.SPITTER_H; baseHp = GameConstants.SPITTER_HP; baseDamage = GameConstants.SPITTER_DAMAGE; baseScore = GameConstants.SPITTER_SCORE; armor = 0; isBoss = false; isElite = false; defaultSpeed = -60f }
             EnemyType.ELITE -> { w = GameConstants.ELITE_W; h = GameConstants.ELITE_H; baseHp = GameConstants.ELITE_HP; baseDamage = GameConstants.ELITE_DAMAGE; baseScore = GameConstants.ELITE_SCORE; armor = GameConstants.ELITE_ARMOR; isBoss = false; isElite = true; defaultSpeed = -120f }
             EnemyType.BOSS -> { w = GameConstants.BOSS_W; h = GameConstants.BOSS_H; baseHp = GameConstants.BOSS_HP; baseDamage = GameConstants.BOSS_DAMAGE; baseScore = GameConstants.BOSS_SCORE; armor = GameConstants.BOSS_ARMOR; isBoss = true; isElite = false; defaultSpeed = -84f }
+            EnemyType.HUNTER -> { w = GameConstants.HUNTER_W; h = GameConstants.HUNTER_H; baseHp = GameConstants.HUNTER_HP; baseDamage = GameConstants.HUNTER_DAMAGE; baseScore = GameConstants.HUNTER_SCORE; armor = 0; isBoss = false; isElite = false; defaultSpeed = -160f }
+            EnemyType.SHIFTER -> { w = GameConstants.SHIFTER_W; h = GameConstants.SHIFTER_H; baseHp = GameConstants.SHIFTER_HP; baseDamage = GameConstants.SHIFTER_DAMAGE; baseScore = GameConstants.SHIFTER_SCORE; armor = 0; isBoss = false; isElite = false; defaultSpeed = -120f }
+            EnemyType.MIMIC -> { w = GameConstants.MIMIC_W; h = GameConstants.MIMIC_H; baseHp = GameConstants.MIMIC_HP; baseDamage = GameConstants.MIMIC_DAMAGE; baseScore = GameConstants.MIMIC_SCORE; armor = 0; isBoss = false; isElite = false; defaultSpeed = -90f }
+            EnemyType.GUARDIAN -> { w = GameConstants.GUARDIAN_W; h = GameConstants.GUARDIAN_H; baseHp = GameConstants.GUARDIAN_HP; baseDamage = GameConstants.GUARDIAN_DAMAGE; baseScore = GameConstants.GUARDIAN_SCORE; armor = GameConstants.GUARDIAN_ARMOR; isBoss = false; isElite = false; defaultSpeed = -60f }
+            EnemyType.ECHO_STALKER -> { w = GameConstants.ECHO_STALKER_W; h = GameConstants.ECHO_STALKER_H; baseHp = GameConstants.ECHO_STALKER_HP; baseDamage = GameConstants.ECHO_STALKER_DAMAGE; baseScore = GameConstants.ECHO_STALKER_SCORE; armor = 0; isBoss = false; isElite = false; defaultSpeed = -170f }
         }
         val scaledHp = max(1, ceil(baseHp * hpScale).toInt())
         val scaledDamage = max(1, (baseDamage * dmgScale).roundToInt())
         val scaledScore = max(1, (baseScore * scoreMul).roundToInt())
-        val isFlying = type == EnemyType.MUTANT_BAT
+        val isFlying = type == EnemyType.MUTANT_BAT || type == EnemyType.SHIFTER
         val y = baseY ?: (if (isFlying) GameConstants.GROUND_Y - 114f else GameConstants.GROUND_Y - h)
         val e = Enemy(
             id = nextId++,
@@ -523,26 +634,77 @@ class GameEngine(
 
         val jumpPressedEdge = input.jumpJustPressed || (input.jumpHeld && !prevJumpPressed)
         prevJumpPressed = input.jumpHeld
+        val echoPressedEdge = input.echoHeld && !prevEchoHeld
+        prevEchoHeld = input.echoHeld
+        if (echoPressedEdge && player.alive && echoActive.not() && echoCharge >= GameConstants.ECHO_MAX_CHARGE) {
+            riftUsageCount = (riftUsageCount + 1).coerceAtMost(999)
+        }
+        if (echoPressedEdge && player.alive) tryActivateEcho()
+
+        if (input.dashJustPressed && player.alive) dash()
+        if (input.slideJustPressed && player.alive) slide()
+        if (input.grenadeJustPressed && player.alive) throwGrenade()
+        if (input.energyGrenadeJustPressed && player.alive) throwEnergyGrenade()
+        if (input.medkitJustPressed && player.alive) useMedkit()
+        if (input.mineJustPressed && player.alive) plantMine()
+        if (input.droneJustPressed && player.alive) deployReconDrone()
+        if (input.shieldJustPressed && player.alive) activateShield()
+        if (input.weaponSwitchJustPressed && player.alive) switchWeapon()
+        if (input.reloadJustPressed && player.alive) reload()
+        if (input.specialJustPressed && player.alive) activateSpecial()
 
         // Smooth visual HP bar drain
         displayedHp += (player.hp - displayedHp) * min(1f, dt * 8f)
         if (shakeTimer > 0f) shakeTimer = max(0f, shakeTimer - dt)
         if (screenFlashTimer > 0f) screenFlashTimer = max(0f, screenFlashTimer - dt)
+        if (echoActive) {
+            echoTimeLeft -= dt
+            echoElapsed += dt
+            if (echoTimeLeft <= 0f) endEcho()
+        }
+        val worldDt = if (echoActive) dt * GameConstants.ECHO_ENEMY_TIME_SCALE else dt
+
+        // Phase 5 ability timers
+        if (timeBreakActive) {
+            timeBreakTimer -= dt
+            if (timeBreakTimer <= 0f) timeBreakActive = false
+        }
+        if (timeBreakCooldown > 0f) timeBreakCooldown = max(0f, timeBreakCooldown - dt)
+        if (echoVisionActive) {
+            echoVisionTimer -= dt
+            if (echoVisionTimer <= 0f) echoVisionActive = false
+        }
+        if (echoVisionCooldown > 0f) echoVisionCooldown = max(0f, echoVisionCooldown - dt)
+        if (futureShadowActive) {
+            futureShadowTimer -= dt
+            if (futureShadowTimer <= 0f) futureShadowActive = false
+        }
+        if (futureShadowCooldown > 0f) futureShadowCooldown = max(0f, futureShadowCooldown - dt)
+        riftEnergy = (riftEnergy + dt * 4f).coerceAtMost(100f)
 
         updatePlayer(dt, input, jumpPressedEdge)
+        recordEchoSample(dt)
+        if (echoActive) {
+            updateEchoPlayback()
+            if (!player.alive) endEcho()
+        }
         if (mode == GameMode.CAMPAIGN) {
-            updateSpawning(dt)
+            updateSpawning(worldDt)
             updateCampaignTriggers(dt)
-            updateEscort(dt)
+            updateEscort(worldDt)
         } else {
-            updateEndless(dt)
+            updateEndless(dt, worldDt)
         }
         updateBullets(dt)
         updateEnemies(dt)
-        updateEnemyProjectiles(dt)
+        updateEnemyProjectiles(worldDt)
         updatePickups(dt)
         updateParticles(dt)
         updateFloatingTexts(dt)
+        updateCompanions(dt)
+        advanceCinematic(dt)
+        updateBattlefieldEvents(dt)
+        updateExplosiveInteractions()
         updateCamera(dt)
 
         if (mode == GameMode.CAMPAIGN) checkMissionCompletion()
@@ -582,9 +744,26 @@ class GameEngine(
         val recoil = max(0f, p.recoilTimer - dt)
         val invuln = max(0f, p.invulnTimer - dt)
         val hurt = max(0f, p.hurtTimer - dt)
+        val dashTimer = max(0f, p.dashTimer - dt)
+        val dashCooldown = max(0f, p.dashCooldown - dt)
+        val slideTimer = max(0f, p.slideTimer - dt)
+        val grenadeCooldown = max(0f, p.grenadeCooldown - dt)
+        val medkitCooldown = max(0f, p.medkitCooldown - dt)
+        val mineCooldown = max(0f, p.mineCooldown - dt)
+        val droneTimer = max(0f, p.droneTimer - dt)
+        val droneCooldown = max(0f, p.droneCooldown - dt)
+        val shieldTimer = max(0f, p.shieldTimer - dt)
+        val shieldCooldown = max(0f, p.shieldCooldown - dt)
+        val reloadTimer = max(0f, p.reloadTimer - dt)
 
         // Crouch state keeps player feet locked to groundY
-        val wantCrouch = input.crouchHeld && p.onGround
+        var wantCrouch = input.crouchHeld && p.onGround
+        var startSlide = false
+        if (input.crouchHeld && p.onGround && abs(p.vx) > 120f && !p.crouching && p.slideTimer <= 0f) {
+            startSlide = true
+        }
+        val effectiveSlideTimer = if (startSlide) 0.45f else slideTimer
+        if (startSlide) wantCrouch = true
         var newY = p.y
         if (wantCrouch && !p.crouching) {
             newY += (GameConstants.PLAYER_STAND_H - GameConstants.PLAYER_CROUCH_H)
@@ -603,7 +782,13 @@ class GameEngine(
         val maxSpeed = if (wantCrouch) GameConstants.PLAYER_MOVE_SPEED * 0.35f else GameConstants.PLAYER_MOVE_SPEED
         val targetVx = moveFactor * maxSpeed
         var vx = p.vx
-        if (abs(targetVx) > 0f) {
+        if (dashTimer > 0f) {
+            vx = (if (p.facingRight) 1f else -1f) * 780f
+        } else if (effectiveSlideTimer > 0f) {
+            vx = (if (vx >= 0f) 1f else -1f) * max(abs(vx), GameConstants.PLAYER_MOVE_SPEED * 1.25f)
+            val step = GameConstants.PLAYER_DECEL * 0.6f * dt
+            vx = if (abs(vx) <= step) 0f else vx - kotlin.math.sign(vx) * step
+        } else if (abs(targetVx) > 0f) {
             val delta = targetVx - vx
             val step = GameConstants.PLAYER_ACCEL * dt
             vx += delta.coerceIn(-step, step)
@@ -617,16 +802,25 @@ class GameEngine(
         var onGround = p.onGround
         var activeCoyote = coyote
         var activeJumpBuf = jumpBuf
-        if (activeJumpBuf > 0f && activeCoyote > 0f) {
-            vy = GameConstants.JUMP_VELOCITY
+        var jumpsRemaining = p.jumpsRemaining
+        if (activeJumpBuf > 0f && (activeCoyote > 0f || jumpsRemaining > 0)) {
+            val groundJump = activeCoyote > 0f
+            vy = GameConstants.JUMP_VELOCITY * if (groundJump) 1f else 0.88f
             onGround = false
             activeCoyote = 0f
             activeJumpBuf = 0f
+            jumpsRemaining = (jumpsRemaining - 1).coerceAtLeast(0)
+            if (groundJump) jumpsRemaining = max(jumpsRemaining, 1)
             if (wantCrouch) {
                 newY -= (GameConstants.PLAYER_STAND_H - GameConstants.PLAYER_CROUCH_H)
             }
             spawnDustBurst(p.centerX, GameConstants.GROUND_Y, 6)
             onSoundEvent(SoundEvent.JUMP)
+            playerJumpCount = (playerJumpCount + 1).coerceAtMost(999)
+        }
+        // Variable jump height: cut upward velocity when jump is released early.
+        if (!input.jumpHeld && vy < 0f) {
+            vy += GameConstants.GRAVITY * dt * 0.55f
         }
 
         // Apply gravity
@@ -643,17 +837,32 @@ class GameEngine(
         val groundTop = GameConstants.GROUND_Y - effH
         if (newY >= groundTop) {
             if (!onGround && vy > 260f) {
-                spawnDustBurst(newX + effW / 2f, GameConstants.GROUND_Y, 5)
+                spawnDustBurst(newX + effW / 2f, GameConstants.GROUND_Y, 6)
+                triggerShake(duration = 0.04f, intensity = 2f)
             }
             newY = groundTop
             vy = 0f
             onGround = true
+            jumpsRemaining = 2
         } else {
             onGround = false
         }
 
         // Footstep dust while running
         val animTime = p.animTime + dt
+        val wasReloading = p.reloadTimer > 0f
+        val reloadDone = wasReloading && reloadTimer <= 0f
+        val specNow = p.weaponType.spec()
+        val newAmmo = if (reloadDone) {
+            val need = specNow.magazine - p.weaponAmmo
+            val take = min(need, p.weaponReserve)
+            p.weaponAmmo + take
+        } else p.weaponAmmo
+        val newReserve = if (reloadDone) {
+            val need = specNow.magazine - p.weaponAmmo
+            val take = min(need, p.weaponReserve)
+            p.weaponReserve - take
+        } else p.weaponReserve
         if (onGround && abs(vx) > 120f && random.nextFloat() < dt * 9f) {
             particles.add(
                 Particle(
@@ -695,12 +904,31 @@ class GameEngine(
             invulnTimer = invuln,
             hurtTimer = hurt,
             animTime = animTime,
-            animState = animState,
+            animState = if (effectiveSlideTimer > 0f) PlayerAnimState.CROUCH else animState,
+            dashTimer = dashTimer,
+            dashCooldown = dashCooldown,
+            slideTimer = effectiveSlideTimer,
+            weaponAmmo = newAmmo,
+            weaponReserve = newReserve,
+            reloadTimer = reloadTimer,
+            grenades = p.grenades,
+            energyGrenades = p.energyGrenades,
+            medkits = p.medkits,
+            mines = p.mines,
+            shieldTimer = shieldTimer,
+            grenadeCooldown = grenadeCooldown,
+            medkitCooldown = medkitCooldown,
+            mineCooldown = mineCooldown,
+            droneTimer = droneTimer,
+            droneCooldown = droneCooldown,
+            shieldCooldown = shieldCooldown,
+            jumpsRemaining = jumpsRemaining,
+            isSliding = effectiveSlideTimer > 0f,
         )
 
         // Shooting
-        if (input.shootHeld && player.shootCooldown <= 0f) {
-            firePistol()
+        if (input.shootHeld && player.shootCooldown <= 0f && player.reloadTimer <= 0f) {
+            fireWeapon()
         }
     }
 
@@ -716,24 +944,51 @@ class GameEngine(
         return max(40f, limit - playerWidth - 20f)
     }
 
-    private fun firePistol() {
+    fun fireWeapon() {
+        if (!player.alive) return
+        weaponUsage[player.weaponType] = ((weaponUsage[player.weaponType] ?: 0) + 1).coerceAtMost(999)
+        if (player.reloadTimer > 0f) return
+        val spec = player.weaponType.spec()
+        if (player.shootCooldown > 0f) return
+        if (player.weaponAmmo <= 0) {
+            reload()
+            return
+        }
         val dir = if (player.facingRight) 1f else -1f
         val muzzleOffsetY = if (player.crouching) 18f else 32f
         val bulletX = if (player.facingRight) player.x + player.width - 2f else player.x - GameConstants.BULLET_W + 2f
         val bulletY = player.y + muzzleOffsetY
+        val bonus = soldierProgress.weaponDamageBonus
 
-        bullets.add(
-            Bullet(
-                id = nextId++,
-                x = bulletX,
-                y = bulletY,
-                vx = dir * GameConstants.BULLET_SPEED,
-                originX = bulletX,
-                damage = GameConstants.BULLET_DAMAGE + soldierProgress.weapon,
-            )
-        )
+        // Consume ammo
+        player = player.copy(weaponAmmo = player.weaponAmmo - 1)
 
-        // Muzzle flash particles + brass shell casing eject
+        when (player.weaponType) {
+            WeaponType.SHOTGUN -> {
+                repeat(spec.pellets) { i ->
+                    val spreadAngle = (i - spec.pellets / 2f + 0.5f) * spec.spread
+                    val vx = dir * spec.speed * cos(spreadAngle)
+                    val vy = spec.speed * sin(spreadAngle)
+                    bullets.add(Bullet(id = nextId++, x = bulletX, y = bulletY, vx = vx, vy = vy, originX = bulletX, damage = spec.damage + bonus, weaponType = player.weaponType, splashRadius = spec.splashRadius))
+                    echoShotHistory.addLast(EchoShot(worldTime, bulletX, bulletY, vx, spec.damage + bonus))
+                }
+            }
+            WeaponType.ROCKET -> {
+                bullets.add(Bullet(id = nextId++, x = bulletX, y = bulletY, vx = dir * spec.speed, vy = 0f, originX = bulletX, damage = spec.damage + bonus, weaponType = player.weaponType, splashRadius = spec.splashRadius, width = 14f, height = 14f))
+                echoShotHistory.addLast(EchoShot(worldTime, bulletX, bulletY, dir * spec.speed, spec.damage + bonus))
+            }
+            WeaponType.SNIPER, WeaponType.ENERGY -> {
+                bullets.add(Bullet(id = nextId++, x = bulletX, y = bulletY, vx = dir * spec.speed, vy = 0f, originX = bulletX, damage = spec.damage + bonus, weaponType = player.weaponType, pierce = spec.pierce, splashRadius = spec.splashRadius))
+                echoShotHistory.addLast(EchoShot(worldTime, bulletX, bulletY, dir * spec.speed, spec.damage + bonus))
+            }
+            else -> {
+                val spreadVx = if (spec.spread > 0f) dir * spec.speed * (1f + (random.nextFloat() - 0.5f) * spec.spread) else dir * spec.speed
+                bullets.add(Bullet(id = nextId++, x = bulletX, y = bulletY, vx = spreadVx, vy = 0f, originX = bulletX, damage = spec.damage + bonus, weaponType = player.weaponType, splashRadius = spec.splashRadius))
+                echoShotHistory.addLast(EchoShot(worldTime, bulletX, bulletY, spreadVx, spec.damage + bonus))
+            }
+        }
+
+        // Muzzle flash particles
         val flashCount = if (highQuality) 5 else 2
         repeat(flashCount) {
             particles.add(
@@ -749,28 +1004,580 @@ class GameEngine(
                 )
             )
         }
-        particles.add(
-            Particle(
-                x = player.centerX + dir * 10f,
-                y = bulletY,
-                vx = -dir * (60f + random.nextFloat() * 60f),
-                vy = -170f - random.nextFloat() * 70f,
-                size = 5f,
-                life = 0.45f,
-                maxLife = 0.45f,
-                colorArgb = 0xFFFFB627,
-                gravityScale = 0.9f,
-            )
-        )
 
+        val cooldownMul = soldierProgress.cooldownMultiplier
         player = player.copy(
-            shootCooldown = (GameConstants.SHOOT_COOLDOWN * soldierProgress.cooldownMultiplier).coerceAtLeast(0.09f),
+            shootCooldown = (spec.cooldown * cooldownMul).coerceAtLeast(0.05f),
             muzzleFlashTimer = 0.08f,
             recoilTimer = 0.07f,
         )
-        triggerShake(duration = 0.06f, intensity = 3.5f)
+        triggerShake(duration = 0.06f, intensity = spec.recoil)
         onSoundEvent(SoundEvent.SHOOT)
     }
+
+    fun firePistol() { fireWeapon() }
+
+    fun switchWeapon(type: WeaponType? = null) {
+        val next = type ?: run {
+            val values = WeaponType.values()
+            values[(player.weaponType.ordinal + 1) % values.size]
+        }
+        if (next == player.weaponType) return
+        val spec = next.spec()
+        player = player.copy(
+            weaponType = next,
+            weaponAmmo = spec.magazine,
+            weaponReserve = spec.reserveMax,
+            reloadTimer = 0f,
+            shootCooldown = 0f,
+        )
+    }
+
+    fun reload() {
+        if (player.reloadTimer > 0f) return
+        val spec = player.weaponType.spec()
+        if (player.weaponAmmo >= spec.magazine) return
+        if (player.weaponReserve <= 0) return
+        player = player.copy(reloadTimer = spec.reloadTime)
+    }
+
+    fun dash() {
+        if (player.dashCooldown > 0f || !player.alive) return
+        player = player.copy(dashTimer = 0.18f, dashCooldown = 0.9f)
+        spawnDustBurst(player.centerX, player.centerY, 8)
+        onSoundEvent(SoundEvent.JUMP)
+    }
+
+    fun slide() {
+        if (!player.onGround || !player.alive) return
+        player = player.copy(slideTimer = 0.45f, crouching = true)
+    }
+
+    fun throwGrenade() {
+        if (player.grenades <= 0 || player.grenadeCooldown > 0f || !player.alive) return
+        player = player.copy(grenades = player.grenades - 1, grenadeCooldown = 1.5f)
+        val dir = if (player.facingRight) 1f else -1f
+        val gx = player.x + dir * 180f
+        val gy = GameConstants.GROUND_Y - 20f
+        spawnExplosion(gx, gy, 0xFFFF5A36)
+        triggerShake(duration = 0.2f, intensity = 8f)
+        // Damage enemies in radius
+        for (i in enemies.indices) {
+            val e = enemies[i]
+            if (!e.active) continue
+            if (kotlin.math.hypot(e.centerX - gx, e.centerY - gy) <= 120f) {
+                damageEnemy(i, 4, dir > 0f, grantEchoCharge = true)
+            }
+        }
+        onSoundEvent(SoundEvent.ENEMY_HIT)
+    }
+
+    fun throwEnergyGrenade() {
+        if (player.energyGrenades <= 0 || player.grenadeCooldown > 0f || !player.alive) return
+        player = player.copy(energyGrenades = player.energyGrenades - 1, grenadeCooldown = 2.0f)
+        val dir = if (player.facingRight) 1f else -1f
+        val gx = player.x + dir * 180f
+        val gy = GameConstants.GROUND_Y - 20f
+        spawnExplosion(gx, gy, 0xFF24F0FF)
+        triggerShake(duration = 0.2f, intensity = 6f)
+        for (i in enemies.indices) {
+            val e = enemies[i]
+            if (!e.active) continue
+            if (kotlin.math.hypot(e.centerX - gx, e.centerY - gy) <= 140f) {
+                damageEnemy(i, 2, dir > 0f, grantEchoCharge = true)
+                enemies[i] = enemies[i].copy(vx = 0f, attackCooldown = 2f)
+            }
+        }
+        onSoundEvent(SoundEvent.ENEMY_HIT)
+    }
+
+    fun useMedkit() {
+        if (player.medkits <= 0 || player.medkitCooldown > 0f || !player.alive) return
+        if (player.hp >= player.maxHp) return
+        player = player.copy(
+            hp = (player.hp + GameConstants.PICKUP_MEDKIT_HP).coerceAtMost(player.maxHp),
+            medkits = player.medkits - 1,
+            medkitCooldown = 1.0f,
+        )
+        spawnImpactSparks(player.centerX, player.centerY, 0xFF5CFF5C, 8)
+        onSoundEvent(SoundEvent.PICKUP)
+    }
+
+    fun plantMine() {
+        if (player.mines <= 0 || player.mineCooldown > 0f || !player.alive) return
+        player = player.copy(mines = player.mines - 1, mineCooldown = 0.8f)
+        val barrel = ExplosiveBarrel(id = nextId++, x = player.x, y = GameConstants.GROUND_Y - 20f)
+        explosiveBarrels.add(barrel)
+        onSoundEvent(SoundEvent.MENU_CLICK)
+    }
+
+    fun deployReconDrone() {
+        if (player.droneCooldown > 0f || !player.alive) return
+        player = player.copy(droneTimer = 6f, droneCooldown = 12f)
+        onSoundEvent(SoundEvent.RADIO_BEEP)
+    }
+
+    fun activateShield() {
+        if (player.shieldCooldown > 0f || !player.alive) return
+        player = player.copy(shieldTimer = 5f, shieldCooldown = 15f)
+        onSoundEvent(SoundEvent.UPGRADE)
+    }
+
+    fun activateSpecial() {
+        // ECHO shift is handled via echoHeld input; nothing extra here.
+    }
+
+    fun spawnExplosiveBarrel(x: Float, y: Float = GameConstants.GROUND_Y - 40f): ExplosiveBarrel {
+        val b = ExplosiveBarrel(id = nextId++, x = x, y = y)
+        explosiveBarrels.add(b)
+        return b
+    }
+
+    fun detonateBarrel(id: Long) {
+        val idx = explosiveBarrels.indexOfFirst { it.id == id && it.active }
+        if (idx < 0) return
+        val b = explosiveBarrels[idx]
+        explosiveBarrels[idx] = b.copy(active = false)
+        spawnExplosion(b.x + b.width / 2f, b.y + b.height / 2f, 0xFFFF5A36)
+        triggerShake(duration = 0.3f, intensity = 10f)
+        val cx = b.x + b.width / 2f
+        val cy = b.y + b.height / 2f
+        for (i in enemies.indices) {
+            val e = enemies[i]
+            if (!e.active) continue
+            if (kotlin.math.hypot(e.centerX - cx, e.centerY - cy) <= 110f) {
+                damageEnemy(i, 6, e.x < cx, grantEchoCharge = true)
+            }
+        }
+        // Player damage if close and no shield
+        if (player.shieldTimer <= 0f && kotlin.math.hypot(player.centerX - cx, player.centerY - cy) <= 90f) {
+            applyDamageToPlayer(25, knockRight = player.x < cx)
+        }
+    }
+
+    fun switchDimension(target: GameDimension? = null) {
+        val next = target ?: if (currentDimension == GameDimension.REALITY) GameDimension.RIFT else GameDimension.REALITY
+        if (next == currentDimension) return
+        currentDimension = next
+        spawnEchoBurst(player.centerX, player.centerY)
+        onSoundEvent(SoundEvent.ECHO_SHIFT)
+    }
+
+    fun setDimension(d: GameDimension) { switchDimension(d) }
+
+    fun addCorruption(amount: Float) {
+        corruption = (corruption + amount).coerceIn(0f, 100f)
+        if (corruption >= 50f && enemies.none { it.type == EnemyType.ECHO_STALKER }) {
+            // Attract echo stalkers when corruption is high.
+        }
+    }
+
+    fun reduceCorruption(amount: Float) {
+        corruption = (corruption - amount).coerceIn(0f, 100f)
+    }
+
+    fun activateTimeBreak(): Boolean {
+        if (timeBreakCooldown > 0f || riftEnergy < 20f) return false
+        timeBreakActive = true
+        timeBreakTimer = 3f
+        timeBreakCooldown = 8f
+        riftEnergy = (riftEnergy - 20f).coerceAtLeast(0f)
+        onSoundEvent(SoundEvent.ECHO_SHIFT)
+        return true
+    }
+
+    fun timeBreak() { activateTimeBreak() }
+
+    fun activateEchoVision(): Boolean {
+        if (echoVisionCooldown > 0f || riftEnergy < 10f) return false
+        echoVisionActive = true
+        echoVisionTimer = 5f
+        echoVisionCooldown = 10f
+        riftEnergy = (riftEnergy - 10f).coerceAtLeast(0f)
+        onSoundEvent(SoundEvent.RADIO_BEEP)
+        return true
+    }
+
+    fun echoVision() { activateEchoVision() }
+
+    fun riftDash(): Boolean {
+        if (player.dashCooldown > 0f) return false
+        dash()
+        if (currentDimension == GameDimension.RIFT) {
+            player = player.copy(invulnTimer = 0.4f)
+        }
+        return true
+    }
+
+    fun phaseShield(): Boolean {
+        if (player.shieldCooldown > 0f) return false
+        activateShield()
+        return true
+    }
+
+    fun showFutureShadow(): Boolean {
+        if (futureShadowCooldown > 0f || riftEnergy < 15f) return false
+        futureShadowActive = true
+        futureShadowTimer = 4f
+        futureShadowCooldown = 12f
+        riftEnergy = (riftEnergy - 15f).coerceAtLeast(0f)
+        onSoundEvent(SoundEvent.RADIO_BEEP)
+        return true
+    }
+
+    fun futureShadow() { showFutureShadow() }
+    fun realityShift() { switchDimension() }
+    fun riftShift() { switchDimension(GameDimension.RIFT) }
+    fun reality() { switchDimension(GameDimension.REALITY) }
+    fun activatePhaseShield() { phaseShield() }
+    fun activateRiftDash() { riftDash() }
+
+    fun updateCompanions(dt: Float) {
+        for (i in companions.indices) {
+            val c = companions[i]
+            if (!c.active || !c.following) continue
+            val targetX = player.x - 60f
+            val dx = targetX - c.x
+            val step = 180f * dt
+            val nx = if (abs(dx) <= step) targetX else c.x + kotlin.math.sign(dx) * step
+            companions[i] = c.copy(x = nx, y = GameConstants.GROUND_Y - 60f)
+        }
+    }
+
+    fun addRelationship(state: RelationshipState): Boolean {
+        val idx = relationships.indexOfFirst { it.id == state.id }
+        if (idx >= 0) {
+            relationships[idx] = state
+            return true
+        }
+        if (relationships.size >= 64) return false
+        relationships.add(state)
+        return true
+    }
+
+    fun adjustTrust(id: String, delta: Int) {
+        val idx = relationships.indexOfFirst { it.id == id }
+        if (idx < 0) {
+            if (relationships.size < 64) relationships.add(RelationshipState(id = id, trust = delta))
+            return
+        }
+        val r = relationships[idx]
+        relationships[idx] = r.copy(trust = (r.trust + delta).coerceIn(-100, 100))
+    }
+
+    fun rescueCharacter(id: String) {
+        val idx = relationships.indexOfFirst { it.id == id }
+        if (idx < 0) {
+            if (relationships.size < 64) relationships.add(RelationshipState(id = id, rescued = true, trust = 10))
+            return
+        }
+        val r = relationships[idx]
+        relationships[idx] = r.copy(rescued = true, trust = (r.trust + 10).coerceIn(-100, 100))
+    }
+
+    fun betrayCharacter(id: String) {
+        val idx = relationships.indexOfFirst { it.id == id }
+        if (idx < 0) {
+            if (relationships.size < 64) relationships.add(RelationshipState(id = id, betrayed = true, trust = -20))
+            return
+        }
+        val r = relationships[idx]
+        relationships[idx] = r.copy(betrayed = true, trust = (r.trust - 20).coerceIn(-100, 100))
+    }
+
+    fun assistCharacter(id: String) {
+        val idx = relationships.indexOfFirst { it.id == id }
+        if (idx < 0) {
+            if (relationships.size < 64) relationships.add(RelationshipState(id = id, assisted = 1, trust = 5))
+            return
+        }
+        val r = relationships[idx]
+        relationships[idx] = r.copy(assisted = r.assisted + 1, trust = (r.trust + 5).coerceIn(-100, 100))
+    }
+
+    fun addCompanion(companion: CompanionState): Boolean {
+        if (companions.any { it.id == companion.id }) return false
+        if (companions.size >= 8) return false
+        companions.add(companion)
+        return true
+    }
+
+    fun spawnCompanion(id: String, name: String = id, x: Float = player.x - 40f): CompanionState {
+        val c = CompanionState(id = id, name = name, x = x, y = GameConstants.GROUND_Y - 60f)
+        if (companions.none { it.id == id }) companions.add(c)
+        return c
+    }
+
+    fun discoverExploration(id: String, type: String = "", location: String = "", reward: String = ""): Boolean {
+        if (explorationDiscoveries.any { it.id == id }) return false
+        if (explorationDiscoveries.size >= 128) return false
+        explorationDiscoveries.add(ExplorationDiscovery(id = id, type = type, location = location, reward = reward, found = true))
+        return true
+    }
+
+    fun markHorrorEvent(id: String, type: String = "", location: String = "", seen: Boolean = true): Boolean {
+        val idx = horrorEvents.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            horrorEvents[idx] = horrorEvents[idx].copy(seen = seen, resolved = seen)
+            return true
+        }
+        if (horrorEvents.size >= 64) return false
+        horrorEvents.add(HorrorEvent(id = id, type = type, location = location, seen = seen, resolved = seen))
+        return true
+    }
+
+    fun changeLivingWorld(id: String, location: String = "", state: String = ""): Boolean {
+        if (livingWorldChanges.any { it.id == id }) return false
+        if (livingWorldChanges.size >= 128) return false
+        livingWorldChanges.add(LivingWorldChange(id = id, location = location, state = state))
+        return true
+    }
+
+    fun updateRiftEcosystem(node: RiftEcosystemNode): Boolean {
+        val idx = riftEcosystem.indexOfFirst { it.id == node.id }
+        if (idx >= 0) { riftEcosystem[idx] = node; return true }
+        if (riftEcosystem.size >= 64) return false
+        riftEcosystem.add(node)
+        return true
+    }
+
+    fun silentSignalClue(id: String, location: String = ""): Boolean = discoverExploration(id, "signal", location, "clue")
+    fun deadRadioMessage(id: String, location: String = ""): Boolean = discoverExploration(id, "radio", location, "lore")
+    fun memoryWeaponReveal(id: String, location: String = ""): Boolean = discoverExploration(id, "memory_weapon", location, "memory")
+    fun echoTrap(id: String, location: String = ""): Boolean = discoverExploration(id, "echo_trap", location, "trap")
+    fun shadowCompanion(id: String, name: String = "Shadow"): CompanionState = spawnCompanion(id, name)
+    fun riftWeather(id: String, location: String = "", state: String = "storm"): Boolean = changeLivingWorld(id, location, state)
+    fun organicMapDiscovery(id: String, location: String = ""): Boolean = discoverExploration(id, "map", location, "map")
+    fun enemyMigration(id: String, territory: String = "", species: String = "", count: Int = 0): Boolean =
+        updateRiftEcosystem(RiftEcosystemNode(id = id, territory = territory, species = species, count = count))
+    fun lostInventory(id: String, location: String = ""): Boolean = changeLivingWorld(id, location, "lost_inventory")
+    fun finalWitness(id: String, location: String = ""): Boolean = discoverExploration(id, "witness", location, "truth")
+
+    fun addInventoryItem(item: InventoryItem): Boolean {
+        val idx = inventory.indexOfFirst { it.id == item.id }
+        if (idx >= 0) {
+            val cur = inventory[idx]
+            inventory[idx] = cur.copy(count = (cur.count + item.count).coerceAtMost(cur.max))
+            return true
+        }
+        if (inventory.size >= 64) return false
+        inventory.add(item)
+        return true
+    }
+
+    fun setInventoryCount(id: String, count: Int) {
+        val idx = inventory.indexOfFirst { it.id == id }
+        if (idx >= 0) inventory[idx] = inventory[idx].copy(count = count.coerceAtLeast(0))
+    }
+
+    fun consumeInventory(id: String, amount: Int = 1): Boolean {
+        val idx = inventory.indexOfFirst { it.id == id }
+        if (idx < 0) return false
+        val cur = inventory[idx]
+        if (cur.count < amount) return false
+        inventory[idx] = cur.copy(count = cur.count - amount)
+        return true
+    }
+
+    fun addAttachment(att: WeaponAttachment): Boolean {
+        if (attachments.any { it.id == att.id }) return false
+        if (attachments.size >= 32) return false
+        attachments.add(att)
+        return true
+    }
+
+    fun equipAttachment(weapon: WeaponType, attachmentId: String): Boolean {
+        // Attachment effects are tracked by id; gameplay application is handled by callers.
+        return attachments.any { it.id == attachmentId }
+    }
+
+    fun unlockCosmetic(cosmetic: CosmeticItem): Boolean {
+        val idx = cosmetics.indexOfFirst { it.id == cosmetic.id }
+        if (idx >= 0) { cosmetics[idx] = cosmetic.copy(unlocked = true); return true }
+        if (cosmetics.size >= 64) return false
+        cosmetics.add(cosmetic.copy(unlocked = true))
+        return true
+    }
+
+    fun startMissionReplay(chapter: Int) {
+        startCampaign(chapter, null)
+        mode = GameMode.MISSION_REPLAY
+    }
+
+    fun startChallenge(challengeId: String = "") {
+        startEndless()
+        mode = GameMode.CHALLENGE
+    }
+
+    fun soldierProfileStats(): SoldierProfileStats = SoldierProfileStats(
+        missionsCompleted = 0,
+        kills = kills,
+        deaths = 0,
+        perfect = 0,
+        evidence = 0,
+        playTimeSeconds = worldTime,
+    )
+
+    fun startCinematic(scene: CinematicScene) {
+        activeCinematic = scene
+        cinematicShotIndex = 0
+        cinematicTime = 0f
+        cinematicPaused = false
+        onSoundEvent(SoundEvent.MENU_CLICK)
+    }
+
+    fun advanceCinematic(dt: Float) {
+        val scene = activeCinematic ?: return
+        if (cinematicPaused) return
+        cinematicTime += dt
+        val shot = scene.shots.getOrNull(cinematicShotIndex) ?: return
+        if (cinematicTime >= shot.duration) {
+            cinematicTime = 0f
+            if (cinematicShotIndex + 1 < scene.shots.size) {
+                cinematicShotIndex += 1
+            } else {
+                activeCinematic = null
+                cinematicShotIndex = 0
+            }
+        }
+    }
+
+    fun skipCinematic() {
+        activeCinematic = null
+        cinematicShotIndex = 0
+        cinematicTime = 0f
+    }
+
+    fun toggleCinematicPause() { cinematicPaused = !cinematicPaused }
+
+    fun chooseDialogue(choice: DialogueChoice) {
+        pendingDialogueChoice = choice
+        onSoundEvent(SoundEvent.MENU_CLICK)
+    }
+
+    fun clearDialogueChoice() { pendingDialogueChoice = null }
+
+    fun currentCinematicShot(): CinematicShot? = activeCinematic?.shots?.getOrNull(cinematicShotIndex)
+
+    fun reconstructMemoryCinematic(location: String = ""): CinematicScene {
+        val shots = reconstructMemory(location).mapIndexed { i, e ->
+            CinematicShot(id = e.id, duration = 2f, dialogue = DialogueLine(speaker = "MEMORY", text = e.outcome))
+        }
+        return CinematicScene(id = "memory_$location", title = "Aftertrace", shots = shots, memoryBased = true)
+    }
+
+    fun recordAftertraceEvent(event: AftertraceEvent): Boolean {
+        if (aftertraceEvents.any { it.id == event.id }) return false
+        if (aftertraceEvents.size >= 256) aftertraceEvents.removeAt(0)
+        aftertraceEvents.add(event)
+        return true
+    }
+
+    fun recordAftertrace(id: String, type: String, chapter: Int = chapter, location: String = "", outcome: String = ""): Boolean =
+        recordAftertraceEvent(AftertraceEvent(id = id, type = type, chapter = chapter, location = location, outcome = outcome, sequence = aftertraceEvents.size))
+
+    fun addRealityScar(scar: RealityScar): Boolean {
+        if (realityScars.any { it.id == scar.id }) return false
+        if (realityScars.size >= 128) realityScars.removeAt(0)
+        realityScars.add(scar)
+        return true
+    }
+
+    fun createRealityScar(id: String, location: String = "", state: String = ""): Boolean =
+        addRealityScar(RealityScar(id = id, location = location, state = state))
+
+    fun recordConsequence(event: ConsequenceEvent): Boolean {
+        if (consequenceEvents.any { it.id == event.id }) return false
+        if (consequenceEvents.size >= 256) consequenceEvents.removeAt(0)
+        consequenceEvents.add(event)
+        return true
+    }
+
+    fun recordConsequenceEvent(id: String, type: String, chapter: Int = chapter, condition: String = "", outcome: String = "", location: String = ""): Boolean =
+        recordConsequence(ConsequenceEvent(id = id, type = type, chapter = chapter, condition = condition, outcome = outcome, location = location, sequence = consequenceEvents.size))
+
+    fun hasConsequence(id: String): Boolean = consequenceEvents.any { it.id == id }
+    fun hasAftertrace(id: String): Boolean = aftertraceEvents.any { it.id == id }
+    fun hasRealityScar(id: String): Boolean = realityScars.any { it.id == id }
+
+    fun reconstructMemory(location: String = ""): List<AftertraceEvent> =
+        aftertraceEvents.filter { location.isBlank() || it.location == location }
+
+    fun memoryCrimeScene(location: String = ""): List<AftertraceEvent> = reconstructMemory(location)
+
+    fun triggerBattlefieldEvent(type: BattlefieldEventType, label: String = type.name): BattlefieldEvent {
+        val ev = BattlefieldEvent(id = nextId++, type = type, timer = 5f, label = label)
+        battlefieldEvents.add(ev)
+        return ev
+    }
+
+    fun updateBattlefieldEvents(dt: Float) {
+        val it = battlefieldEvents.listIterator()
+        while (it.hasNext()) {
+            val e = it.next()
+            if (!e.active) { it.remove(); continue }
+            val t = e.timer - dt
+            if (t <= 0f) {
+                it.set(e.copy(active = false, timer = 0f))
+            } else {
+                it.set(e.copy(timer = t))
+            }
+        }
+    }
+
+    fun applyMidCombatUpgrade(type: MidCombatUpgradeType) {
+        when (type) {
+            MidCombatUpgradeType.WEAPON_DAMAGE -> tempWeaponDamageBonus += 1
+            MidCombatUpgradeType.RELOAD_SPEED -> tempReloadMultiplier = (tempReloadMultiplier * 0.85f).coerceAtLeast(0.5f)
+            MidCombatUpgradeType.MOVEMENT -> tempMoveSpeedMultiplier = (tempMoveSpeedMultiplier * 1.1f).coerceAtMost(1.5f)
+            MidCombatUpgradeType.SHIELD_STRENGTH -> tempShieldStrength += 1
+            MidCombatUpgradeType.RIFT_RECOVERY -> tempRiftRecovery = (tempRiftRecovery * 1.15f).coerceAtMost(2f)
+            MidCombatUpgradeType.EQUIPMENT_EFFECT -> tempEquipmentEffect = (tempEquipmentEffect * 1.15f).coerceAtMost(2f)
+        }
+        onSoundEvent(SoundEvent.UPGRADE)
+    }
+
+    fun recordRetreat() { retreatCount = (retreatCount + 1).coerceAtMost(999) }
+
+    fun hunterMemorySnapshot(): Map<String, Int> = mapOf(
+        "jumps" to playerJumpCount,
+        "rift" to riftUsageCount,
+        "retreats" to retreatCount,
+    )
+
+    fun bossPhase(enemyId: Long): Int = enemies.firstOrNull { it.id == enemyId }?.bossPhase ?: 1
+
+    fun advanceBossPhase(enemyId: Long) {
+        val idx = enemies.indexOfFirst { it.id == enemyId }
+        if (idx < 0) return
+        val e = enemies[idx]
+        enemies[idx] = e.copy(bossPhase = e.bossPhase + 1)
+    }
+
+    fun tryDash() { dash() }
+    fun trySlide() { slide() }
+    fun tryGrenade() { throwGrenade() }
+    fun tryMedkit() { useMedkit() }
+    fun tryMine() { plantMine() }
+    fun tryDrone() { deployReconDrone() }
+    fun tryShield() { activateShield() }
+    fun tryReload() { reload() }
+    fun trySwitchWeapon() { switchWeapon() }
+    fun equipWeapon(type: WeaponType) { switchWeapon(type) }
+    fun setWeapon(type: WeaponType) { switchWeapon(type) }
+    fun throwStandardGrenade() { throwGrenade() }
+    fun useGrenade() { throwGrenade() }
+    fun throwEmpGrenade() { throwEnergyGrenade() }
+    fun useMedKit() { useMedkit() }
+    fun heal() { useMedkit() }
+    fun placeMine() { plantMine() }
+    fun deployDrone() { deployReconDrone() }
+    fun useShield() { activateShield() }
+    fun cycleWeapon() { switchWeapon() }
+    fun nextWeapon() { switchWeapon() }
+    fun fireCurrentWeapon() { fireWeapon() }
+    fun shoot() { fireWeapon() }
+
 
     // ---------------------------------------------------------------------
     // Campaign spawning and triggers
@@ -958,7 +1765,8 @@ class GameEngine(
         if (!player.alive) return
         val m = mission
         when (m.objectiveType) {
-            ObjectiveType.REACH -> {
+            ObjectiveType.REACH, ObjectiveType.ESCAPE, ObjectiveType.RECOVER, ObjectiveType.ACTIVATE,
+            ObjectiveType.RECONSTRUCT, ObjectiveType.TRACK, ObjectiveType.INFILTRATE, ObjectiveType.INVESTIGATE -> {
                 if (player.x + player.width >= extractionX - 24f) triggerVictory()
             }
             ObjectiveType.ELIMINATE -> {
@@ -970,7 +1778,7 @@ class GameEngine(
             ObjectiveType.BOSS -> {
                 if (bossSpawned && bossDefeated) triggerVictory()
             }
-            ObjectiveType.ESCORT -> {
+            ObjectiveType.ESCORT, ObjectiveType.PROTECT -> {
                 val e = escort
                 if (e != null && e.active && e.x + e.width >= e.goalX - 16f) triggerVictory()
             }
@@ -1021,11 +1829,11 @@ class GameEngine(
     private fun endlessSpeedMul(w: Int): Float = min(1.35f, 1f + w * 0.015f)
     private fun endlessScoreMul(w: Int): Float = 1f + w * 0.15f
 
-    private fun updateEndless(dt: Float) {
+    private fun updateEndless(dt: Float, worldDt: Float) {
         if (!player.alive) return
         survivalSeconds += dt
         if (endlessStartDelay > 0f) {
-            endlessStartDelay -= dt
+            endlessStartDelay -= worldDt
             if (endlessStartDelay <= 0f) startNextWave()
             return
         }
@@ -1034,7 +1842,7 @@ class GameEngine(
             val it = spawnList.listIterator()
             while (it.hasNext()) {
                 val p = it.next()
-                val remaining = p.delay - dt
+                val remaining = p.delay - worldDt
                 if (remaining <= 0f) {
                     it.remove()
                     spawnEndlessEnemy(p)
@@ -1044,7 +1852,7 @@ class GameEngine(
             }
         }
         if (waveBreakTimer > 0f) {
-            waveBreakTimer -= dt
+            waveBreakTimer -= worldDt
             if (waveBreakTimer <= 0f) startNextWave()
         } else if (enemies.none { it.active } && pendingSpawns.isEmpty()) {
             waveBreakTimer = GameConstants.ENDLESS_WAVE_BREAK
@@ -1127,12 +1935,29 @@ class GameEngine(
         while (it.hasNext()) {
             val b = it.next()
             val nx = b.x + b.vx * dt
+            val ny = b.y + b.vy * dt
             val outOfBounds = nx < cameraX - 80f ||
                 nx > cameraX + GameConstants.WORLD_WIDTH + 80f ||
+                ny < 0f || ny > GameConstants.WORLD_HEIGHT ||
                 nx < 0f || nx > levelLength ||
-                abs(nx - b.originX) > GameConstants.BULLET_RANGE
+                abs(nx - b.originX) > (b.weaponType.spec().range)
 
             if (outOfBounds || !b.active) {
+                it.remove()
+                continue
+            }
+
+            // Explosive barrels
+            var barrelHit = false
+            for (barrel in explosiveBarrels) {
+                if (!barrel.active) continue
+                if (overlaps(nx, ny, b.width, b.height, barrel.x, barrel.y, barrel.width, barrel.height)) {
+                    detonateBarrel(barrel.id)
+                    barrelHit = true
+                    break
+                }
+            }
+            if (barrelHit) {
                 it.remove()
                 continue
             }
@@ -1141,25 +1966,44 @@ class GameEngine(
             for (i in enemies.indices) {
                 val e = enemies[i]
                 if (!e.active) continue
-                if (overlaps(nx, b.y, b.width, b.height, e.x, e.y, e.width, e.height)) {
-                    damageEnemy(i, b.damage, b.vx > 0f)
+                if (overlaps(nx, ny, b.width, b.height, e.x, e.y, e.width, e.height)) {
+                    damageEnemy(i, b.damage, b.vx > 0f, grantEchoCharge = !b.isEcho)
+                    if (b.splashRadius > 0f) {
+                        for (j in enemies.indices) {
+                            if (j == i || !enemies[j].active) continue
+                            val dist = kotlin.math.hypot(enemies[j].centerX - e.centerX, enemies[j].centerY - e.centerY)
+                            if (dist <= b.splashRadius) {
+                                damageEnemy(j, (b.damage * 0.6f).toInt().coerceAtLeast(1), b.vx > 0f, grantEchoCharge = !b.isEcho)
+                            }
+                        }
+                        spawnExplosion(e.centerX, e.centerY, 0xFFFF5A36)
+                        triggerShake(duration = 0.25f, intensity = 9f)
+                    }
                     hit = true
-                    break
+                    if (b.pierce) {
+                        // continue through
+                    } else {
+                        break
+                    }
                 }
             }
 
-            if (hit) {
+            if (hit && !b.pierce) {
                 it.remove()
+            } else if (hit && b.pierce) {
+                // remove if traveled full range? keep moving; but mark by leaving active
+                it.set(b.copy(x = nx, y = ny))
             } else {
-                it.set(b.copy(x = nx))
+                it.set(b.copy(x = nx, y = ny))
             }
         }
     }
 
-    private fun damageEnemy(index: Int, damage: Int, knockRight: Boolean) {
+    private fun damageEnemy(index: Int, damage: Int, knockRight: Boolean, grantEchoCharge: Boolean = true) {
         val e = enemies[index]
         val effective = max(1, damage - e.armor)
         val newHp = e.hp - effective
+        if (grantEchoCharge) addEchoCharge(GameConstants.ECHO_CHARGE_PER_HIT)
         val sparkColor = when (e.type) {
             EnemyType.SCORPION -> 0xFF5CFF5C
             EnemyType.MUTANT_BAT -> 0xFFD06EFF
@@ -1168,12 +2012,18 @@ class GameEngine(
             EnemyType.SPITTER -> 0xFFB8FF5C
             EnemyType.ELITE -> 0xFFFF5A36
             EnemyType.BOSS -> 0xFFFF5A36
+            EnemyType.HUNTER -> 0xFF5CFF9E
+            EnemyType.SHIFTER -> 0xFF7DF9FF
+            EnemyType.MIMIC -> 0xFFFFE066
+            EnemyType.GUARDIAN -> 0xFFFF8A3D
+            EnemyType.ECHO_STALKER -> 0xFF24F0FF
         }
         spawnImpactSparks(e.centerX, e.centerY, sparkColor, if (highQuality) 7 else 3)
 
         if (newHp <= 0) {
             enemies[index] = e.copy(hp = 0, active = false)
             kills += 1
+            if (grantEchoCharge) addEchoCharge(GameConstants.ECHO_CHARGE_PER_KILL)
             score += e.scoreReward
             updateHighScoreLive()
             spawnExplosion(e.centerX, e.centerY, sparkColor)
@@ -1229,11 +2079,18 @@ class GameEngine(
                 continue
             }
 
-            val animTime = e.animTime + dt
-            val flash = max(0f, e.hitFlashTimer - dt)
-            val lungeCd = max(0f, e.lungeCooldown - dt)
-            var atkCd = max(0f, e.attackCooldown - dt)
-            val sp = e.speedMul
+            // ECHO SHIFT slows enemies; bosses resist. Each Living Rift stack speeds enemies up.
+            val edt = dt * when {
+                echoActive && e.isBoss -> GameConstants.ECHO_BOSS_TIME_SCALE
+                echoActive -> GameConstants.ECHO_ENEMY_TIME_SCALE
+                timeBreakActive -> 0.45f
+                else -> 1f
+            }
+            val animTime = e.animTime + edt
+            val flash = max(0f, e.hitFlashTimer - edt)
+            val lungeCd = max(0f, e.lungeCooldown - edt)
+            var atkCd = max(0f, e.attackCooldown - edt)
+            val sp = e.speedMul * (1f + echoAdaptStacks * GameConstants.ECHO_ADAPT_SPEED_PER_STACK)
             val escortUnit = escort?.takeIf { mode == GameMode.CAMPAIGN && it.active }
             val escortActive = escortUnit != null && escortUnit.active && escortUnit.hp > 0
             val distPlayer = player.centerX - e.centerX
@@ -1277,9 +2134,12 @@ class GameEngine(
                         } else if (nx >= e.patrolMaxX) {
                             vx = -baseSpeed
                             facingRight = false
+                        } else {
+                            val dir = if (e.vx >= 0f) 1f else -1f
+                            vx = dir * baseSpeed
                         }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                 }
 
@@ -1295,9 +2155,12 @@ class GameEngine(
                         } else if (nx >= e.patrolMaxX) {
                             vx = -flySpeed * 0.85f
                             facingRight = false
+                        } else {
+                            val dir = if (e.vx >= 0f) 1f else -1f
+                            vx = dir * flySpeed * 0.85f
                         }
                     }
-                    nx = (nx + vx * dt).coerceIn(60f, levelLength - e.width - 60f)
+                    nx = (nx + vx * edt).coerceIn(60f, levelLength - e.width - 60f)
                     val bob = sin(animTime * 4.8f) * 14f
                     ny = e.baseY + bob
                 }
@@ -1317,8 +2180,9 @@ class GameEngine(
                     } else {
                         if (nx <= e.patrolMinX) { vx = baseSpeed * 0.7f; facingRight = true }
                         else if (nx >= e.patrolMaxX) { vx = -baseSpeed * 0.7f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed * 0.7f }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                 }
 
@@ -1331,8 +2195,9 @@ class GameEngine(
                     } else {
                         if (nx <= e.patrolMinX) { vx = baseSpeed; facingRight = true }
                         else if (nx >= e.patrolMaxX) { vx = -baseSpeed; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                 }
 
@@ -1362,8 +2227,9 @@ class GameEngine(
                     } else {
                         if (nx <= e.patrolMinX) { vx = keepSpeed * 0.6f; facingRight = true }
                         else if (nx >= e.patrolMaxX) { vx = -keepSpeed * 0.6f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * keepSpeed * 0.6f }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                 }
 
@@ -1393,8 +2259,9 @@ class GameEngine(
                     } else {
                         if (nx <= e.patrolMinX) { vx = baseSpeed * 0.85f; facingRight = true }
                         else if (nx >= e.patrolMaxX) { vx = -baseSpeed * 0.85f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed * 0.85f }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                 }
 
@@ -1426,12 +2293,89 @@ class GameEngine(
                             onSoundEvent(SoundEvent.ENEMY_SHOOT)
                         }
                     }
-                    nx = (nx + vx * dt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
                     ny = GameConstants.GROUND_Y - e.height
                     if (enraged && !e.enraged) {
                         floatingTexts.add(FloatingText(e.centerX, e.y - 12f, -30f, "ENRAGED", 1.1f, 1.1f, 0xFFFF5A36))
                         onSoundEvent(SoundEvent.BOSS_ROAR)
                     }
+                }
+
+                EnemyType.HUNTER -> {
+                    val baseSpeed = 150f * sp
+                    if (anyTarget && absDist < 520f) {
+                        val chaseDir = if (distToTarget >= 0f) 1f else -1f
+                        facingRight = chaseDir > 0f
+                        vx = chaseDir * baseSpeed * (if (absDist < 180f) 1.5f else 1.1f)
+                    } else {
+                        if (nx <= e.patrolMinX) { vx = baseSpeed * 0.7f; facingRight = true }
+                        else if (nx >= e.patrolMaxX) { vx = -baseSpeed * 0.7f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed * 0.7f }
+                    }
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    ny = GameConstants.GROUND_Y - e.height
+                }
+
+                EnemyType.SHIFTER -> {
+                    val baseSpeed = 110f * sp
+                    val inRift = (e.animTime * 1.3f).toInt() % 2 == 0
+                    if (anyTarget && absDist < 480f) {
+                        val chaseDir = if (distToTarget >= 0f) 1f else -1f
+                        facingRight = chaseDir > 0f
+                        vx = chaseDir * baseSpeed * (if (inRift) 1.6f else 1.0f)
+                    } else {
+                        if (nx <= e.patrolMinX) { vx = baseSpeed; facingRight = true }
+                        else if (nx >= e.patrolMaxX) { vx = -baseSpeed; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed }
+                    }
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    ny = GameConstants.GROUND_Y - e.height
+                }
+
+                EnemyType.MIMIC -> {
+                    val baseSpeed = 80f * sp
+                    if (anyTarget && absDist < 260f) {
+                        val chaseDir = if (distToTarget >= 0f) 1f else -1f
+                        facingRight = chaseDir > 0f
+                        vx = chaseDir * baseSpeed * 2.2f
+                    } else {
+                        if (nx <= e.patrolMinX) { vx = baseSpeed * 0.4f; facingRight = true }
+                        else if (nx >= e.patrolMaxX) { vx = -baseSpeed * 0.4f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed * 0.4f }
+                    }
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    ny = GameConstants.GROUND_Y - e.height
+                }
+
+                EnemyType.GUARDIAN -> {
+                    val baseSpeed = 70f * sp
+                    if (anyTarget && absDist < 300f) {
+                        val chaseDir = if (distToTarget >= 0f) 1f else -1f
+                        facingRight = chaseDir > 0f
+                        vx = chaseDir * baseSpeed * 0.8f
+                    } else {
+                        if (nx <= e.patrolMinX) { vx = baseSpeed * 0.5f; facingRight = true }
+                        else if (nx >= e.patrolMaxX) { vx = -baseSpeed * 0.5f; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed * 0.5f }
+                    }
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    ny = GameConstants.GROUND_Y - e.height
+                }
+
+                EnemyType.ECHO_STALKER -> {
+                    val baseSpeed = 180f * sp
+                    val attracted = echoActive || echoAdaptStacks > 0
+                    if (anyTarget) {
+                        val chaseDir = if (distToTarget >= 0f) 1f else -1f
+                        facingRight = chaseDir > 0f
+                        vx = chaseDir * baseSpeed * (if (attracted) 1.3f else 0.9f)
+                    } else {
+                        if (nx <= e.patrolMinX) { vx = baseSpeed; facingRight = true }
+                        else if (nx >= e.patrolMaxX) { vx = -baseSpeed; facingRight = false }
+                        else { val dir = if (e.vx >= 0f) 1f else -1f; vx = dir * baseSpeed }
+                    }
+                    nx = (nx + vx * edt).coerceIn(e.patrolMinX, e.patrolMaxX)
+                    ny = GameConstants.GROUND_Y - e.height
                 }
             }
 
@@ -1531,6 +2475,7 @@ class GameEngine(
     }
 
     fun applyDamageToPlayer(amount: Int, knockRight: Boolean) {
+        if (player.shieldTimer > 0f) return
         if (!player.alive || player.invulnTimer > 0f || amount <= 0) return
 
         val newHp = max(0, player.hp - amount)
@@ -1596,6 +2541,7 @@ class GameEngine(
                     }
                     PickupType.RIFT_SHARD -> {
                         score += GameConstants.PICKUP_SHARD_SCORE
+                        addEchoCharge(GameConstants.ECHO_CHARGE_PER_SHARD)
                         updateHighScoreLive()
                         floatingTexts.add(
                             FloatingText(updated.x + 16f, updated.y - 8f, -60f, "+${GameConstants.PICKUP_SHARD_SCORE}", 0.9f, 0.9f, 0xFF24F0FF)
@@ -1621,6 +2567,7 @@ class GameEngine(
 
     private fun triggerVictory() {
         if (mode != GameMode.CAMPAIGN) return
+        if (echoActive) endEcho()
         hpBonus = player.hp * 5
         score += hpBonus
         finalizeHighScore()
@@ -1645,6 +2592,30 @@ class GameEngine(
         }
     }
 
+    private fun updateExplosiveInteractions() {
+        for (barrel in explosiveBarrels) {
+            if (!barrel.active) continue
+            for (e in enemies) {
+                if (!e.active) continue
+                if (overlaps(e.x, e.y, e.width, e.height, barrel.x, barrel.y, barrel.width, barrel.height)) {
+                    detonateBarrel(barrel.id)
+                    break
+                }
+            }
+        }
+        // Planted mines behave like barrels
+        for (mine in plantedMines) {
+            if (!mine.active) continue
+            for (e in enemies) {
+                if (!e.active) continue
+                if (overlaps(e.x, e.y, e.width, e.height, mine.x, mine.y, mine.width, mine.height)) {
+                    detonateBarrel(mine.id)
+                    break
+                }
+            }
+        }
+    }
+
     private fun updateCamera(dt: Float) {
         val lookAhead = if (player.facingRight) 200f else -80f
         val arenaMin = if (mode == GameMode.CAMPAIGN && mission.objectiveType == ObjectiveType.SURVIVE && mission.arenaMinX > 0f) mission.arenaMinX - 100f else 0f
@@ -1657,6 +2628,8 @@ class GameEngine(
     }
 
     private fun updateParticles(dt: Float) {
+        val maxParticles = if (highQuality) 420 else 180
+        while (particles.size > maxParticles) particles.removeAt(0)
         val it = particles.listIterator()
         while (it.hasNext()) {
             val pt = it.next()
@@ -1803,6 +2776,34 @@ class GameEngine(
                 wave = wave,
                 waveBreak = waveBreakTimer > 0f,
                 survivalSeconds = survivalSeconds,
+                echoCharge = echoCharge,
+                echoReady = echoCharge >= GameConstants.ECHO_MAX_CHARGE && !echoActive,
+                echoActive = echoActive,
+                echoTimeLeft = echoTimeLeft,
+                echoAdaptStacks = echoAdaptStacks,
+                weaponType = player.weaponType,
+                weaponName = player.weaponType.displayName,
+                weaponAmmo = player.weaponAmmo,
+                weaponReserve = player.weaponReserve,
+                reloadTimer = player.reloadTimer,
+                isReloading = player.reloadTimer > 0f,
+                grenades = player.grenades,
+                energyGrenades = player.energyGrenades,
+                medkits = player.medkits,
+                mines = player.mines,
+                shieldActive = player.shieldTimer > 0f,
+                shieldTimeLeft = player.shieldTimer,
+                dashReady = player.dashCooldown <= 0f,
+                dashCooldown = player.dashCooldown,
+                droneActive = player.droneTimer > 0f,
+                droneTimeLeft = player.droneTimer,
+                dimension = currentDimension,
+                corruption = corruption,
+                timeBreakActive = timeBreakActive,
+                timeBreakTimeLeft = timeBreakTimer,
+                echoVisionActive = echoVisionActive,
+                futureShadowActive = futureShadowActive,
+                riftEnergy = riftEnergy,
             )
         }
         val m = mission
@@ -1876,6 +2877,14 @@ class GameEngine(
                 ObjectiveType.SURVIVE -> "HOLD THE LINE"
                 ObjectiveType.BOSS -> "DESTROY TARGET"
                 ObjectiveType.ESCORT -> "PROTECT THE CONVOY"
+                ObjectiveType.INVESTIGATE -> "INVESTIGATE"
+                ObjectiveType.PROTECT -> "PROTECT TARGET"
+                ObjectiveType.ESCAPE -> "ESCAPE"
+                ObjectiveType.RECOVER -> "RECOVER"
+                ObjectiveType.ACTIVATE -> "ACTIVATE"
+                ObjectiveType.RECONSTRUCT -> "RECONSTRUCT"
+                ObjectiveType.TRACK -> "TRACK"
+                ObjectiveType.INFILTRATE -> "INFILTRATE"
             },
             objectiveDetail = objectiveDetail,
             objectiveProgress = progress,
@@ -1890,7 +2899,270 @@ class GameEngine(
             escortMaxHp = escort?.maxHp ?: 0,
             checkpointX = lastCheckpoint?.x ?: 0f,
             checkpointReached = lastCheckpoint != null,
+            echoCharge = echoCharge,
+            echoReady = echoCharge >= GameConstants.ECHO_MAX_CHARGE && !echoActive,
+            echoActive = echoActive,
+            echoTimeLeft = echoTimeLeft,
+            echoAdaptStacks = echoAdaptStacks,
+            weaponType = player.weaponType,
+            weaponName = player.weaponType.displayName,
+            weaponAmmo = player.weaponAmmo,
+            weaponReserve = player.weaponReserve,
+            reloadTimer = player.reloadTimer,
+            isReloading = player.reloadTimer > 0f,
+            grenades = player.grenades,
+            energyGrenades = player.energyGrenades,
+            medkits = player.medkits,
+            mines = player.mines,
+            shieldActive = player.shieldTimer > 0f,
+            shieldTimeLeft = player.shieldTimer,
+            dashReady = player.dashCooldown <= 0f,
+            dashCooldown = player.dashCooldown,
+            droneActive = player.droneTimer > 0f,
+            droneTimeLeft = player.droneTimer,
+            dimension = currentDimension,
+            corruption = corruption,
+            timeBreakActive = timeBreakActive,
+            timeBreakTimeLeft = timeBreakTimer,
+            echoVisionActive = echoVisionActive,
+            futureShadowActive = futureShadowActive,
+            riftEnergy = riftEnergy,
         )
+    }
+
+    // ---------------------------------------------------------------------
+    // ECHO SHIFT / THE LIVING RIFT
+    // ---------------------------------------------------------------------
+
+    private data class EchoSample(
+        val t: Float,
+        val x: Float,
+        val y: Float,
+        val facingRight: Boolean,
+        val crouching: Boolean,
+        val moving: Boolean,
+    )
+
+    private data class EchoShot(
+        val t: Float,
+        val x: Float,
+        val y: Float,
+        val vx: Float,
+        val damage: Int,
+    )
+
+    private fun resetEchoState() {
+        echoCharge = 0f
+        echoActive = false
+        echoTimeLeft = 0f
+        echoAdaptStacks = 0
+        echoGhost = null
+        echoElapsed = 0f
+        echoSampleAccum = 0f
+        echoActivatedAt = 0f
+        echoPlayback = emptyList()
+        echoPendingShots = mutableListOf()
+        echoHistory.clear()
+        echoShotHistory.clear()
+        prevEchoHeld = false
+    }
+
+    private fun resetPhase5State() {
+        currentDimension = GameDimension.REALITY
+        corruption = 0f
+        riftEnergy = 0f
+        timeBreakActive = false
+        timeBreakTimer = 0f
+        timeBreakCooldown = 0f
+        echoVisionActive = false
+        echoVisionTimer = 0f
+        echoVisionCooldown = 0f
+        futureShadowActive = false
+        futureShadowTimer = 0f
+        futureShadowCooldown = 0f
+    }
+
+    private fun addEchoCharge(amount: Float) {
+        echoCharge = (echoCharge + amount).coerceIn(0f, GameConstants.ECHO_MAX_CHARGE)
+    }
+
+    private fun recordEchoSample(dt: Float) {
+        if (!player.alive) return
+        echoSampleAccum += dt
+        if (echoSampleAccum < GameConstants.ECHO_SAMPLE_INTERVAL) return
+        echoSampleAccum = 0f
+        echoHistory.addLast(
+            EchoSample(
+                t = worldTime,
+                x = player.x,
+                y = player.y,
+                facingRight = player.facingRight,
+                crouching = player.crouching,
+                moving = abs(player.vx) > 20f,
+            )
+        )
+        val cutoff = worldTime - GameConstants.ECHO_HISTORY_SECONDS
+        while (echoHistory.isNotEmpty() && echoHistory.first().t < cutoff) echoHistory.removeFirst()
+        while (echoShotHistory.isNotEmpty() && echoShotHistory.first().t < cutoff) echoShotHistory.removeFirst()
+    }
+
+    private fun tryActivateEcho() {
+        if (scene != GameScene.DESERT_LEVEL || paused || !player.alive) return
+        if (echoActive || echoCharge < GameConstants.ECHO_MAX_CHARGE) return
+        echoCharge = 0f
+        echoActive = true
+        echoTimeLeft = GameConstants.ECHO_DURATION
+        echoElapsed = 0f
+        echoActivatedAt = worldTime
+        echoPlayback = echoHistory.toList()
+        echoPendingShots = echoShotHistory.toMutableList()
+        if (echoAdaptStacks < GameConstants.ECHO_ADAPT_MAX_STACKS) echoAdaptStacks += 1
+        echoGhost = echoGhostAt(echoActivatedAt)
+        spawnEchoBurst(player.centerX, player.centerY)
+        screenFlashTimer = 0.22f
+        screenFlashColorArgb = 0x5524F0FF
+        floatingTexts.add(
+            FloatingText(player.centerX, player.y - 18f, -34f, "ECHO SHIFT", 1.1f, 1.1f, 0xFF24F0FF)
+        )
+        pendingFieldLines.addLast(echoRiftLine(echoAdaptStacks))
+        onSoundEvent(SoundEvent.ECHO_SHIFT)
+    }
+
+    private fun echoRiftLine(stacks: Int): CampaignLine = when {
+        stacks <= 1 -> CampaignLine(
+            speaker = "THE LIVING RIFT",
+            text = "It saw you move, Wraith. It is learning your steps.",
+            channel = "RIFT",
+        )
+        stacks == 2 -> CampaignLine(
+            speaker = "THE LIVING RIFT",
+            text = "It remembers your last move. It is already faster.",
+            channel = "RIFT",
+        )
+        else -> CampaignLine(
+            speaker = "THE LIVING RIFT",
+            text = "It has your rhythm now. Do not lean on the echo again.",
+            channel = "RIFT",
+        )
+    }
+
+    private fun endEcho() {
+        echoActive = false
+        echoTimeLeft = 0f
+        echoGhost = null
+        echoPlayback = emptyList()
+        echoPendingShots.clear()
+    }
+
+    private fun updateEchoPlayback() {
+        val playbackTime = echoActivatedAt - GameConstants.ECHO_HISTORY_SECONDS + echoElapsed
+        val it = echoPendingShots.iterator()
+        while (it.hasNext()) {
+            val shot = it.next()
+            if (playbackTime >= shot.t) {
+                it.remove()
+                bullets.add(
+                    Bullet(
+                        id = nextId++,
+                        x = shot.x,
+                        y = shot.y,
+                        vx = shot.vx,
+                        originX = shot.x,
+                        damage = shot.damage,
+                        isEcho = true,
+                    )
+                )
+                if (highQuality) {
+                    repeat(3) { i ->
+                        particles.add(
+                            Particle(
+                                x = if (shot.vx > 0f) shot.x + 10f else shot.x + 8f,
+                                y = shot.y + 4f,
+                                vx = if (shot.vx > 0f) 90f + i * 40f else -(90f + i * 40f),
+                                vy = (random.nextFloat() - 0.5f) * 90f,
+                                size = 4f,
+                                life = 0.16f,
+                                maxLife = 0.16f,
+                                colorArgb = 0xFF24F0FF,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        echoGhost = echoGhostAt(playbackTime)
+        if (highQuality && random.nextFloat() < 0.45f) {
+            val g = echoGhost ?: return
+            particles.add(
+                Particle(
+                    x = g.x + g.width * random.nextFloat(),
+                    y = g.y + g.height * random.nextFloat(),
+                    vx = -14f + random.nextFloat() * 28f,
+                    vy = -42f - random.nextFloat() * 24f,
+                    size = 3f + random.nextFloat() * 3f,
+                    life = 0.32f,
+                    maxLife = 0.32f,
+                    colorArgb = 0xFF7DF9FF,
+                )
+            )
+        }
+    }
+
+    private fun echoGhostAt(playbackTime: Float): EchoGhost {
+        val samples = echoPlayback
+        fun ghostOf(s: EchoSample): EchoGhost = EchoGhost(
+            x = s.x,
+            y = s.y,
+            width = if (s.crouching) GameConstants.PLAYER_CROUCH_W else GameConstants.PLAYER_STAND_W,
+            height = if (s.crouching) GameConstants.PLAYER_CROUCH_H else GameConstants.PLAYER_STAND_H,
+            facingRight = s.facingRight,
+            crouching = s.crouching,
+            moving = s.moving,
+        )
+        if (samples.isEmpty()) {
+            return EchoGhost(
+                x = player.x,
+                y = player.y,
+                width = player.width,
+                height = player.height,
+                facingRight = player.facingRight,
+                crouching = player.crouching,
+                moving = false,
+            )
+        }
+        if (playbackTime <= samples.first().t) return ghostOf(samples.first())
+        if (playbackTime >= samples.last().t) return ghostOf(samples.last()).copy(moving = false)
+        var i = 0
+        while (i < samples.size - 2 && samples[i + 1].t < playbackTime) i++
+        val a = samples[i]
+        val b = samples[i + 1]
+        val span = max(0.0001f, b.t - a.t)
+        val k = ((playbackTime - a.t) / span).coerceIn(0f, 1f)
+        return ghostOf(b).copy(
+            x = a.x + (b.x - a.x) * k,
+            y = a.y + (b.y - a.y) * k,
+        )
+    }
+
+    private fun spawnEchoBurst(x: Float, y: Float) {
+        val count = if (highQuality) 16 else 6
+        repeat(count) { i ->
+            val angle = (i / count.toFloat()) * Math.PI.toFloat() * 2f + random.nextFloat() * 0.3f
+            val speed = 60f + random.nextFloat() * 160f
+            particles.add(
+                Particle(
+                    x = x,
+                    y = y,
+                    vx = cos(angle) * speed,
+                    vy = sin(angle) * speed - 20f,
+                    size = 4f + random.nextFloat() * 4f,
+                    life = 0.30f + random.nextFloat() * 0.20f,
+                    maxLife = 0.50f,
+                    colorArgb = if (i % 2 == 0) 0xFF24F0FF else 0xFFB8FFFF,
+                    gravityScale = 0.1f,
+                )
+            )
+        }
     }
 
     private fun overlaps(

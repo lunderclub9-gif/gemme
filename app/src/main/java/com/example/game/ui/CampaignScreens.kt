@@ -662,6 +662,71 @@ fun MissionHudOverlay(
                     }
                 }
             }
+            // ECHO SHIFT meter and Living Rift adaptation pips
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(RiftPanelFill)
+                    .border(1.5.dp, if (hud.echoActive) RiftCyan else RiftPanelBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .testTag("echo_meter"),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    modifier = Modifier.width(118.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("ECHO", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = RiftCyan)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        repeat(3) { i ->
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(if (i < hud.echoAdaptStacks) RiftCrimson else Color(0xFF2A2433))
+                                    .testTag("echo_adapt_pip_$i")
+                            )
+                        }
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            when {
+                                hud.echoActive -> "SHIFT %.1fs".format(hud.echoTimeLeft)
+                                hud.echoReady -> "READY"
+                                else -> "${hud.echoCharge.toInt()}%"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                            color = if (hud.echoReady || hud.echoActive) RiftCyan else RiftMutedText,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .width(118.dp)
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0xFF140D1B))
+                ) {
+                    val ratio = if (hud.echoActive) {
+                        (hud.echoTimeLeft / GameConstants.ECHO_DURATION).coerceIn(0f, 1f)
+                    } else {
+                        (hud.echoCharge / GameConstants.ECHO_MAX_CHARGE).coerceIn(0f, 1f)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth(ratio)
+                            .height(7.dp)
+                            .background(
+                                if (hud.echoActive) {
+                                    Brush.horizontalGradient(listOf(RiftCyan, RiftWhite))
+                                } else {
+                                    val fill = if (hud.echoReady) RiftCyan else RiftAmber
+                                    Brush.horizontalGradient(listOf(fill, fill))
+                                }
+                            )
+                    )
+                }
+            }
             if (hud.showEscort) {
                 Row(
                     modifier = Modifier
@@ -872,6 +937,7 @@ fun TutorialOverlay(onDismiss: () -> Unit) {
                 Text("FIELD MANUAL // ELIAS VOSS — WRAITH", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 13.sp), color = RiftCyan)
                 Text("• MOVE: drag the left joystick. JUMP and DUCK on the right. Hold FIRE to shoot in the facing direction.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, lineHeight = 14.sp), color = RiftWhite)
                 Text("• DUCK under flying creatures and low shots. JUMP over lunging ground creatures.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, lineHeight = 14.sp), color = RiftWhite)
+                Text("• ECHO: hits and kills fill the ECHO meter. Tap ECHO to slow the world and replay your last 3 seconds as a ghost. Each shift makes the Rift faster, up to 3 times.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, lineHeight = 14.sp), color = RiftWhite)
                 Text("• WATCH THE TOP BAR: health, mission objective and progress. Green medkits restore health. Gold chips are evidence.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, lineHeight = 14.sp), color = RiftWhite)
                 Text("• CHECKPOINTS SAVE AUTOMATICALLY at safe points. Pause or close the app and CONTINUE CAMPAIGN resumes from the last checkpoint.", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, lineHeight = 14.sp), color = RiftWhite)
                 Spacer(Modifier.height(4.dp))

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ fun TouchControlsOverlay(
     onJumpChanged: (Boolean) -> Unit,
     onCrouchChanged: (Boolean) -> Unit,
     onShootChanged: (Boolean) -> Unit,
+    onEchoChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     controlScale: Float = 1f,
     controlAlpha: Float = 0.75f,
@@ -93,6 +95,17 @@ fun TouchControlsOverlay(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                ActionTouchButton(
+                    label = stringResource(R.string.btn_echo),
+                    icon = Icons.Filled.Bolt,
+                    accent = RiftCyan,
+                    sizeDp = 56.dp,
+                    scale = scale,
+                    alpha = alpha,
+                    contentDesc = stringResource(R.string.cd_echo),
+                    testTag = "echo_button",
+                    onPressedChange = onEchoChanged,
+                )
                 ActionTouchButton(
                     label = stringResource(R.string.btn_jump),
                     icon = Icons.Filled.ArrowUpward,
